@@ -108,7 +108,7 @@ O workflow `.github/workflows/deploy.yml` copia a app para o VPS (por `rsync` so
    rm /root/gtd_deploy /root/gtd_deploy.pub
    ```
 2. No GitHub: *Settings → Secrets and variables → Actions → New repository secret*, nome `VPS_SSH_KEY`, valor = a chave privada copiada.
-3. Se a pasta do site não for `/var/www/html`, cria em *Variables* a variável `VPS_PATH` com o caminho completo (ex.: `/var/www/apensarem.net/gtd`).
+3. Por defeito publica em `/var/www/html/site-apensarem/gtd`. Para outro destino, cria em *Variables* a variável `VPS_PATH` com o caminho completo.
 
 > Os dados ficam só nesse dispositivo/browser. Usa *Exportar* nas Definições para fazer cópias ou passar os dados para outro dispositivo.
 

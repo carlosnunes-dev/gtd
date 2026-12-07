@@ -1,7 +1,7 @@
 # Publica a app no VPS (Apache) sempre que há alterações no ramo main.
 # Requer o segredo VPS_SSH_KEY: chave privada cuja chave pública está em
 # /root/.ssh/authorized_keys no servidor. Opcional: variável VPS_PATH
-# (pasta de destino; por defeito /var/www/html/gtd).
+# (pasta de destino; por defeito /var/www/html/site-apensarem/gtd).
 name: Publicar no VPS
 
 on:
@@ -19,7 +19,7 @@ jobs:
     env:
       VPS_HOST: apensarem.net
       VPS_USER: root
-      VPS_PATH: ${{ vars.VPS_PATH || '/var/www/html/gtd' }}
+      VPS_PATH: ${{ vars.VPS_PATH || '/var/www/html/site-apensarem/gtd' }}
     steps:
       - uses: actions/checkout@v4
 
