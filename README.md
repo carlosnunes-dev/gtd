@@ -1,0 +1,82 @@
+# GTD — Gestão de tarefas
+
+Web app (PWA) para gerir tarefas com o método **GTD (Getting Things Done)**. Pensada primeiro para o telemóvel, também funciona bem no desktop. Interface em Português de Portugal.
+
+Não tem servidor nem conta: os dados ficam guardados **no próprio dispositivo** (IndexedDB) e a app funciona offline.
+
+## Funcionalidades
+
+- **Inbox** para capturar tudo rapidamente ("O que tens em mente?").
+- **Processar** cada item da Inbox com um assistente que segue o diagrama GTD:
+  - É acionável? **Não** → Eliminar (Lixo), Incubar (Um dia/talvez) ou Arquivar.
+  - **Sim** → Tem vários passos? → associar/criar **Projeto**.
+  - Menos de 2 minutos? → **fazer agora** (fica concluída).
+  - Próxima ação: **Delegar** (lista *Em espera*), **Data/hora específica** (*Agenda*), **Agora** (tão rápido quanto possível) ou **Depois**.
+- Estados: Inbox, Agora, Depois, Incubado, Arquivado, Concluídas e Lixo.
+- Ecrã inicial com Inbox, Agora, Depois, Projetos e Outras (Contextos, Em espera, Agenda, Incubado, Arquivado, Concluídas, Lixo). **Cada secção só aparece se tiver tarefas.**
+- Cada tarefa tem nome e, opcionalmente: descrição em texto rico (negrito, itálico, títulos, listas, ligações e **caixas de verificação clicáveis**), anexos, dia de execução, prazo, momento da notificação, contextos (vários), projeto, pessoa a quem foi delegada e recorrência (diária/semanal/mensal/anual, a cada N).
+- Na edição escolhe-se um projeto/contexto existente ou cria-se um novo. Contextos iniciais: `@casa` e `@trabalho`. Cada contexto pode ter uma localização (ponto + raio).
+- Nas listas: concluir (círculo), editar (lápis), apagar (lixo), processar (funil, só na Inbox).
+  Indicadores: 📄 folha = tem descrição; ☑ caixa com visto = tem lista de verificação; 📎 anexos; 🔁 recorrente; 📍 lembrete por localização.
+  Tocar na tarefa mostra a descrição, onde se podem marcar as caixas.
+- Ordenação **por data de execução** (por defeito) ou **manual** (arrastar pela pega ⠿; funciona com toque e rato). A ordem manual é guardada por lista.
+- Cores: **laranja** quando o dia de execução já passou; **vermelho** a partir de 2 dias antes do prazo; **vermelho a piscar** quando o prazo foi ultrapassado.
+- Concluir uma tarefa recorrente guarda uma cópia em Concluídas e avança as datas para a próxima ocorrência.
+- Exportar/importar cópia de segurança (JSON, com anexos) nas Definições.
+- Atalho no desktop: tecla **N** para nova tarefa.
+
+## Notificações e localização: o que esperar
+
+Sem servidor de notificações push, os browsers impõem limites:
+
+| | Android (Chrome, app instalada) | iPhone (Safari, app instalada, iOS 16.4+) | Desktop |
+|---|---|---|---|
+| Data/hora com a app aberta ou em segundo plano recente | ✅ | ✅ | ✅ |
+| Data/hora com a app fechada | ⚠️ Verificação periódica em segundo plano (*Periodic Background Sync*), sem hora exata — o Chrome decide quando (tipicamente várias vezes por dia, conforme o uso) | ❌ | ⚠️ Só com o browser aberto |
+| Localização | Só com a app aberta | Só com a app aberta | Só com a app aberta |
+
+- Ao abrir a app, as notificações em atraso são disparadas de imediato.
+- **Geofences**: a Web não tem API de geofencing em segundo plano. A app usa `watchPosition` enquanto está aberta e avisa quando entras no raio de um contexto com tarefas marcadas "Notificar quando chegar ao local". Para lembretes exatos com a app fechada seria preciso uma app nativa ou um servidor de push (evolução possível).
+
+## Correr localmente
+
+Não há passo de build — são ficheiros estáticos. É preciso servi-los por HTTP (o service worker não funciona com `file://`):
+
+```bash
+python3 -m http.server 8080
+# ou: npx serve .
+```
+
+Abre <http://localhost:8080>.
+
+## Instalar no telemóvel
+
+O telemóvel precisa de aceder à app por **HTTPS** (requisito para service worker, notificações e localização). A forma mais simples é o **GitHub Pages** (gratuito):
+
+1. No GitHub: *Settings → Pages → Build and deployment → Source: Deploy from a branch*, escolhe o ramo `main` e a pasta `/ (root)`, e guarda.
+2. Ao fim de 1–2 minutos a app fica em `https://<utilizador>.github.io/gtd/`.
+3. No telemóvel, abre esse endereço:
+   - **Android (Chrome):** menu ⋮ → *Instalar aplicação*.
+   - **iPhone (Safari):** botão Partilhar → *Adicionar ao ecrã principal*. No iOS as notificações só funcionam depois de instalada.
+4. Abre a app instalada → ⚙️ Definições → *Ativar notificações* e, se quiseres, *Lembretes por localização*.
+
+Qualquer outro alojamento estático com HTTPS (Netlify, Cloudflare Pages, Vercel…) também serve.
+
+> Os dados ficam só nesse dispositivo/browser. Usa *Exportar* nas Definições para fazer cópias ou passar os dados para outro dispositivo.
+
+## Estrutura
+
+```
+index.html            esqueleto e metadados PWA
+manifest.webmanifest  manifesto (nome, ícones, atalhos)
+sw.js                 service worker: offline, clique em notificações, verificação periódica
+css/app.css           estilos (mobile-first, modo escuro automático)
+js/app.js             arranque, navegação (hash) e layout
+js/store.js           modelo de dados, estados, listas, ordenação, urgência, cópias de segurança
+js/db.js              acesso ao IndexedDB
+js/views.js           ecrãs: início, listas, projetos, contextos, definições
+js/editor.js          criar/editar tarefa
+js/process.js         assistente de processamento GTD
+js/richtext.js        editor de texto rico e caixas de verificação
+js/notify.js, geo.js  notificações por data/hora e por localização
+```

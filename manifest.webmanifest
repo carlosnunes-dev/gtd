@@ -1,0 +1,22 @@
+{
+  "name": "GTD — Gestão de Tarefas",
+  "short_name": "GTD",
+  "description": "Gestão de tarefas com o método GTD",
+  "lang": "pt-PT",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f5f6fa",
+  "theme_color": "#2f5bea",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "shortcuts": [
+    { "name": "Nova tarefa", "url": "./#/tarefa/nova" },
+    { "name": "Inbox", "url": "./#/lista/inbox" }
+  ]
+}

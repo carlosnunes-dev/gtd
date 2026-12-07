@@ -1,0 +1,90 @@
+// Service worker: funcionamento offline, cliques em notificações e verificação
+// periódica de lembretes em segundo plano (onde o browser o permitir).
+const CACHE = 'gtd-v1';
+const ASSETS = [
+  './', './index.html', './manifest.webmanifest', './css/app.css',
+  './js/app.js', './js/db.js', './js/store.js', './js/util.js', './js/icons.js', './js/ui.js',
+  './js/richtext.js', './js/editor.js', './js/process.js', './js/views.js', './js/attachments.js',
+  './js/notify.js', './js/geo.js',
+  './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
+];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+    .then(() => self.clients.claim()));
+});
+
+// Rede primeiro (para receber atualizações), cache como alternativa offline
+self.addEventListener('fetch', (e) => {
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  e.respondWith(
+    fetch(e.request).then((res) => {
+      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
+      return res;
+    }).catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match('./index.html'))),
+  );
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = new URL(e.notification.data?.url || './', self.registration.scope).href;
+  e.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const c of all) {
+      if (c.url.startsWith(self.registration.scope)) {
+        await c.focus();
+        c.postMessage({ type: 'navigate', url });
+        return;
+      }
+    }
+    await self.clients.openWindow(url);
+  })());
+});
+
+// ---- Verificação de lembretes em segundo plano (Periodic Background Sync) ----
+function idb(op) {
+  return new Promise((resolve, reject) => {
+    const r = indexedDB.open('gtd');
+    r.onerror = () => reject(r.error);
+    r.onsuccess = () => {
+      const db = r.result;
+      if (!db.objectStoreNames.contains('tasks')) { db.close(); return resolve([]); }
+      op(db, resolve, reject);
+    };
+  });
+}
+const pad = (n) => String(n).padStart(2, '0');
+function nowLocal() {
+  const d = new Date();
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+async function checkReminders() {
+  const tasks = await idb((db, res) => { const q = db.transaction('tasks').objectStore('tasks').getAll(); q.onsuccess = () => res(q.result); });
+  const now = nowLocal();
+  const due = tasks.filter((t) => t.notifyAt && t.notifyAt <= now && t.notifiedFor !== t.notifyAt &&
+    ['inbox', 'agora', 'depois', 'incubado'].includes(t.status));
+  for (const t of due) {
+    await self.registration.showNotification(t.title, {
+      body: t.deadline ? `Prazo: ${t.deadline.split('-').reverse().join('/')}` : 'Lembrete GTD',
+      tag: 'task-' + t.id, icon: 'icons/icon-192.png', data: { url: `./#/tarefa/${t.id}` },
+    });
+    t.notifiedFor = t.notifyAt;
+  }
+  if (due.length) {
+    await idb((db, res) => {
+      const tx = db.transaction('tasks', 'readwrite');
+      due.forEach((t) => tx.objectStore('tasks').put(t));
+      tx.oncomplete = () => res();
+    });
+  }
+}
+
+self.addEventListener('periodicsync', (e) => {
+  if (e.tag === 'gtd-lembretes') e.waitUntil(checkReminders());
+});
