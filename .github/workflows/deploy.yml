@@ -1,0 +1,45 @@
+# Publica a app no VPS (Apache) sempre que há alterações no ramo main.
+# Requer o segredo VPS_SSH_KEY: chave privada cuja chave pública está em
+# /root/.ssh/authorized_keys no servidor. Opcional: variável VPS_PATH
+# (pasta de destino; por defeito /var/www/html/gtd).
+name: Publicar no VPS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-vps
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      VPS_HOST: apensarem.net
+      VPS_USER: root
+      VPS_PATH: ${{ vars.VPS_PATH || '/var/www/html/gtd' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Preparar SSH
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          if [ -z "$VPS_SSH_KEY" ]; then echo "::error::Falta o segredo VPS_SSH_KEY"; exit 1; fi
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Copiar ficheiros
+        run: |
+          SSH="ssh -i ~/.ssh/id_deploy -o BatchMode=yes"
+          $SSH "$VPS_USER@$VPS_HOST" "mkdir -p '$VPS_PATH'"
+          rsync -az --delete --exclude '.git' --exclude '.github' -e "$SSH" ./ "$VPS_USER@$VPS_HOST:$VPS_PATH/"
+          # Dá os ficheiros ao mesmo dono da pasta-mãe (ex.: www-data)
+          $SSH "$VPS_USER@$VPS_HOST" "chown -R --reference=\"\$(dirname '$VPS_PATH')\" '$VPS_PATH'"
+
+      - name: Verificar
+        run: |
+          curl -fsS -o /dev/null -w 'HTTP %{http_code}\n' "https://$VPS_HOST/gtd/" || echo "::warning::https://$VPS_HOST/gtd/ não respondeu 200"
