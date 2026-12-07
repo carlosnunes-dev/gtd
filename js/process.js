@@ -2,7 +2,7 @@
 import * as S from './store.js';
 import { openSheet } from './ui.js';
 import { icon } from './icons.js';
-import { esc, toast } from './util.js';
+import { esc, toast, todayStr, addInterval } from './util.js';
 import { openEditor } from './editor.js';
 
 export function openProcess(task) {
@@ -66,7 +66,7 @@ export function openProcess(task) {
   const nextAction = () => step('Qual é a próxima ação?', '', [
     { label: 'Delegar', sub: 'Fica em espera', icon: 'user', run: delegate },
     { label: 'Data ou hora específica', sub: 'Agenda', icon: 'calendar', run: schedule },
-    { label: 'Para mim, tão rápido quanto possível', sub: 'Agora', icon: 'bolt', cls: 'primary', run: async () => { await S.setStatus(task, 'agora'); finish('Movida para Agora'); } },
+    { label: 'Para mim, tão rápido quanto possível', sub: 'Agora', icon: 'bolt', cls: 'primary', run: async () => { if (!task.execDate || task.execDate > todayStr()) task.execDate = todayStr(); await S.setStatus(task, 'agora'); finish('Movida para Agora'); } },
     { label: 'Para mim, mais tarde', sub: 'Depois', icon: 'clock', run: later },
   ]);
 
@@ -80,27 +80,27 @@ export function openProcess(task) {
     } },
   ], `<div class="field"><input placeholder="Nome da pessoa" maxlength="120" value="${esc(task.waitingFor)}"></div>`);
 
-  const later = () => step('Quando?', 'Indica o dia de execução e o prazo (podes deixar em branco). A notificação fica para as 8:00 do dia anterior.', [
+  const later = () => step('Quando?', 'Indica o dia de execução e o prazo. O estado segue a data: a 3 meses ou mais fica Incubado.', [
     { label: 'Mover para Depois', icon: 'clock', cls: 'primary', run: async () => {
       const [ex, dl] = box.querySelectorAll('input');
       task.execDate = ex.value;
       task.deadline = dl.value;
-      if (!task.notifyAt) task.notifyAt = S.defaultNotifyAt(task.execDate, task.deadline);
-      await S.setStatus(task, 'depois');
-      finish('Movida para Depois');
+      const st = S.statusForDate(task.execDate) || 'depois';
+      await S.setStatus(task, st);
+      finish(`Movida para ${S.STATUS[st]}`);
     } },
-  ], `<div class="grid2"><label class="field"><span>Dia de execução</span><input type="date" value="${task.execDate}"></label><label class="field"><span>Prazo</span><input type="date" value="${task.deadline}"></label></div>`);
+  ], `<div class="grid2"><label class="field"><span>Dia de execução</span><input type="date" value="${task.execDate || addInterval(todayStr(), 'diaria', 1)}"></label><label class="field"><span>Prazo</span><input type="date" value="${task.deadline}"></label></div>`);
 
   const schedule = () => step('Quando?', 'Define o dia de execução e, se quiseres, a hora da notificação.', [
     { label: 'Agendar', icon: 'calendar', cls: 'primary', run: async () => {
       const [d, h] = box.querySelectorAll('input');
       if (!d.value) return toast('Escolhe uma data');
       task.execDate = d.value;
-      task.notifyAt = h.value ? `${d.value}T${h.value}` : (task.notifyAt || S.defaultNotifyAt(d.value, task.deadline));
-      await S.setStatus(task, 'depois');
+      if (h.value) task.notifyAt = `${d.value}T${h.value}`;
+      await S.setStatus(task, S.statusForDate(d.value));
       finish('Agendada');
     } },
-  ], `<div class="grid2"><label class="field"><span>Dia</span><input type="date" value="${task.execDate}"></label><label class="field"><span>Hora (notificação; vazio = 8:00 da véspera)</span><input type="time"></label></div>`);
+  ], `<div class="grid2"><label class="field"><span>Dia</span><input type="date" value="${task.execDate}"></label><label class="field"><span>Hora da notificação (opcional)</span><input type="time"></label></div>`);
 
   actionable();
 }

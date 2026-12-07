@@ -3,13 +3,15 @@ import * as S from './store.js';
 import { createEditor } from './richtext.js';
 import { openSheet, confirmSheet } from './ui.js';
 import { icon } from './icons.js';
-import { esc, toast } from './util.js';
+import { esc, toast, todayStr, parseDate } from './util.js';
 import * as notify from './notify.js';
 import { renderAttachments } from './attachments.js';
 
 export function openEditor(task = null, defaults = {}) {
   const isNew = !task;
   const t = structuredClone(task || S.newTask(defaults));
+  if (isNew && (!defaults.status || defaults.status === 'agora') && !t.execDate) { t.execDate = todayStr(); t.status = 'agora'; }
+  const WEEKDAYS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   const addedFiles = [];
   const removedFiles = [];
 
@@ -19,10 +21,13 @@ export function openEditor(task = null, defaults = {}) {
   form.innerHTML = `
     <label class="field"><span>Nome</span>
       <input name="title" required maxlength="300" autocomplete="off" placeholder="O que é preciso fazer?" value="${esc(t.title)}"></label>
+    <div class="grid2">
+      <label class="field"><span>${icon('calendar')} Dia de execução</span>
+        <div class="date-status"><input type="date" name="execDate" value="${t.execDate}"><span class="status-badge" aria-live="polite"></span></div></label>
+      <label class="field"><span>${icon('flag')} Prazo</span><input type="date" name="deadline" value="${t.deadline}"></label>
+    </div>
     <div class="field"><span>Descrição</span><div class="rte-slot"></div></div>
     <div class="grid2">
-      <label class="field"><span>Estado</span>
-        <select name="status">${Object.entries(S.STATUS).map(([k, v]) => `<option value="${k}" ${k === t.status ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
       <label class="field"><span>Projeto</span>
         <select name="projectId">
           <option value="">Sem projeto</option>
@@ -34,16 +39,10 @@ export function openEditor(task = null, defaults = {}) {
     <div class="field"><span>Contextos</span>
       <div class="chips ctx-chips"></div>
       <div class="inline-add"><input name="newContext" placeholder="Novo contexto (ex.: @telefone)" maxlength="60"><button type="button" class="btn small" data-act="addctx">Adicionar</button></div>
-    </div>
-    <p class="hint when-hint" hidden>Para Depois: indica o dia de execução e o prazo.</p>
-    <div class="grid2">
-      <label class="field"><span>${icon('calendar')} Dia de execução</span><input type="date" name="execDate" value="${t.execDate}"></label>
-      <label class="field"><span>${icon('flag')} Prazo</span><input type="date" name="deadline" value="${t.deadline}"></label>
-    </div>
-    <div class="grid2">
-      <label class="field"><span>${icon('bell')} Notificação</span><input type="datetime-local" name="notifyAt" value="${t.notifyAt}"></label>
       <label class="field"><span>${icon('user')} Delegada a (em espera)</span><input name="waitingFor" maxlength="120" placeholder="Pessoa" value="${esc(t.waitingFor)}"></label>
     </div>
+    <div class="field"><span>${icon('bell')} Notificação</span>
+      <div class="date-status"><input type="datetime-local" name="notifyAt" value="${t.notifyAt}"><button type="button" class="icon-btn" data-act="clearnotify" aria-label="Sem notificação" title="Sem notificação">${icon('x')}</button></div></div>
     <label class="check-field"><input type="checkbox" name="notifyOnLocation" ${t.notifyOnLocation ? 'checked' : ''}>
       <span>${icon('pin')} Notificar quando chegar ao local de um contexto desta tarefa <small class="hint loc-hint"></small></span></label>
     <div class="field"><span>${icon('repeat')} Recorrência</span>
@@ -54,6 +53,10 @@ export function openEditor(task = null, defaults = {}) {
         </select>
         <label class="every" ${t.recurrence ? '' : 'hidden'}>a cada <input type="number" name="interval" min="1" max="365" value="${t.recurrence?.interval || 1}"> <span class="unit"></span></label>
       </div>
+      <div class="chips weekdays" ${t.recurrence?.freq === 'semanal' ? '' : 'hidden'} role="group" aria-label="Dias da semana">
+        ${WEEKDAYS.map((d, i) => `<button type="button" class="chip toggle ${t.recurrence?.days?.includes(i + 1) ? 'on' : ''}" data-wd="${i + 1}" aria-pressed="${!!t.recurrence?.days?.includes(i + 1)}">${d}</button>`).join('')}
+      </div>
+      <small class="hint recur-hint"></small>
     </div>
     <div class="field"><span>${icon('clip')} Anexos</span>
       <div class="att-list"></div>
@@ -103,11 +106,27 @@ export function openEditor(task = null, defaults = {}) {
 
   // ----- Recorrência -----
   const units = { diaria: ['dia', 'dias'], semanal: ['semana', 'semanas'], mensal: ['mês', 'meses'], anual: ['ano', 'anos'] };
+  let weekdays = [...(t.recurrence?.days || [])];
+  const wdBox = form.querySelector('.weekdays');
   const updUnit = () => {
     const f = form.elements.freq.value;
     form.querySelector('.every').hidden = !f;
+    wdBox.hidden = f !== 'semanal';
+    if (f === 'semanal' && !weekdays.length && form.elements.execDate.value) {
+      // Por defeito, o dia da semana da data de execução
+      weekdays = [((parseDate(form.elements.execDate.value).getDay() + 6) % 7) + 1];
+    }
+    wdBox.querySelectorAll('[data-wd]').forEach((b) => { const on = weekdays.includes(Number(b.dataset.wd)); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
     if (f) form.querySelector('.unit').textContent = units[f][Number(form.elements.interval.value) === 1 ? 0 : 1];
+    form.querySelector('.recur-hint').textContent = f ? 'Enquanto não for concluída, a tarefa não se duplica: ao concluí-la, passa para a próxima data.' : '';
   };
+  wdBox.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-wd]');
+    if (!b) return;
+    const d = Number(b.dataset.wd);
+    weekdays = weekdays.includes(d) ? weekdays.filter((x) => x !== d) : [...weekdays, d].sort();
+    updUnit();
+  });
   form.elements.freq.addEventListener('change', updUnit);
   form.elements.interval.addEventListener('input', updUnit);
   updUnit();
@@ -131,22 +150,21 @@ export function openEditor(task = null, defaults = {}) {
     renderAtt();
   });
 
-  // ----- Notificação predefinida (8:00 da véspera da execução/prazo) -----
+  // ----- Estado automático pela data de execução -----
   const fe = form.elements;
-  let autoNotify = !t.notifyAt || t.notifyAt === S.defaultNotifyAt(t.execDate, t.deadline);
-  if (isNew && !t.notifyAt) fe.notifyAt.value = S.defaultNotifyAt(t.execDate, t.deadline);
-  const recalcNotify = () => { if (autoNotify) fe.notifyAt.value = S.defaultNotifyAt(fe.execDate.value, fe.deadline.value); };
-  fe.execDate.addEventListener('change', recalcNotify);
-  fe.deadline.addEventListener('change', recalcNotify);
-  fe.notifyAt.addEventListener('input', () => { autoNotify = !fe.notifyAt.value; });
+  const badge = form.querySelector('.status-badge');
+  const dateDriven = S.DATE_DRIVEN.includes(t.status);
+  const statusNow = () => (dateDriven ? S.statusForDate(fe.execDate.value) || t.status : t.status);
+  const updBadge = () => { const st = statusNow(); badge.textContent = S.STATUS[st]; badge.className = `status-badge st-${st}`; };
+  fe.execDate.addEventListener('change', updBadge);
+  fe.execDate.addEventListener('input', updBadge);
+  updBadge();
 
-  // ----- Ao escolher Depois, pedir data de execução e prazo -----
-  fe.status.addEventListener('change', () => {
-    if (fe.status.value !== 'depois') return;
-    form.querySelector('.when-hint').hidden = false;
-    fe.execDate.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    if (!fe.execDate.value) setTimeout(() => fe.execDate.focus(), 300);
-  });
+  // ----- Notificação: sem data por defeito; ao escolher, sugere 8:00 da véspera -----
+  const suggestNotify = () => { if (!fe.notifyAt.value) fe.notifyAt.value = S.defaultNotifyAt(fe.execDate.value, fe.deadline.value); };
+  fe.notifyAt.addEventListener('pointerdown', suggestNotify);
+  fe.notifyAt.addEventListener('focus', suggestNotify);
+  fe.notifyAt.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') suggestNotify(); });
 
   // ----- Notificação -----
   form.elements.notifyAt.addEventListener('change', async () => {
@@ -173,6 +191,7 @@ export function openEditor(task = null, defaults = {}) {
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (act === 'cancel') sheet.close();
     if (act === 'addctx') addCtx();
+    if (act === 'clearnotify') fe.notifyAt.value = '';
     if (act === 'delete') {
       const orig = S.getTask(t.id);
       if (orig.status === 'lixo') {
@@ -193,7 +212,7 @@ export function openEditor(task = null, defaults = {}) {
     if (f.newContext.value.trim()) await addCtx();
     t.title = title;
     t.descHtml = editor.getHTML();
-    const newStatus = f.status.value;
+    const newStatus = statusNow();
     if (newStatus !== t.status) {
       t.prevStatus = t.status;
       if (newStatus === 'concluido') t.completedAt = Date.now();
@@ -208,7 +227,7 @@ export function openEditor(task = null, defaults = {}) {
     t.notifyAt = f.notifyAt.value;
     t.waitingFor = f.waitingFor.value.trim();
     t.notifyOnLocation = f.notifyOnLocation.checked;
-    t.recurrence = f.freq.value ? { freq: f.freq.value, interval: Math.max(1, Number(f.interval.value) || 1) } : null;
+    t.recurrence = f.freq.value ? { freq: f.freq.value, interval: Math.max(1, Number(f.interval.value) || 1), ...(f.freq.value === 'semanal' && weekdays.length ? { days: weekdays } : {}) } : null;
     for (const id of removedFiles) await S.removeFile(id);
     saved = true;
     await S.saveTask(t);

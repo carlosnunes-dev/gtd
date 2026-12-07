@@ -22,8 +22,10 @@ Não tem servidor nem conta: os dados ficam guardados **no próprio dispositivo*
 - Ordenação **por data de execução** (por defeito) ou **manual** (arrastar pela pega ⠿; funciona com toque e rato). A ordem manual é guardada por lista.
 - Cores: **laranja** quando o dia de execução já passou; **vermelho** a partir de 2 dias antes do prazo; **vermelho a piscar** quando o prazo foi ultrapassado.
 - Concluir uma tarefa recorrente guarda uma cópia em Concluídas e avança as datas para a próxima ocorrência.
-- Tarefas novas vêm com `@casa` e `@trabalho` escolhidos; tocar numa tarefa da Inbox abre a edição; ao escolher **Depois** são pedidos o dia de execução e o prazo.
-- Notificação predefinida às **8:00 do dia anterior** à execução (ou ao prazo), ajustada automaticamente enquanto não for alterada à mão.
+- Tarefas novas vêm com `@casa` e `@trabalho` escolhidos e com dia de execução **hoje** (estado Agora); tocar numa tarefa da Inbox abre a edição.
+- **O estado segue o dia de execução**: hoje ou passado → Agora; outra data → Depois; a 3 meses ou mais → Incubado. Na edição o estado aparece à direita da data. A lista Agora inclui também as tarefas de Depois/Incubado cuja data já chegou.
+- A notificação não tem data por defeito; ao escolher uma, é sugerido as **8:00 do dia anterior** à execução (ou ao prazo).
+- Recorrência diária, semanal (com escolha dos dias da semana), mensal ou anual, a cada N. Uma tarefa recorrente nunca se duplica: enquanto não for concluída continua a mesma; ao concluí-la passa para a próxima data.
 - **Resumo diário às 8:00** com as tarefas em Agora (pode ser desligado nas Definições).
 - Exportar/importar cópia de segurança (JSON, com anexos) nas Definições.
 - Atalho no desktop: tecla **N** para nova tarefa.

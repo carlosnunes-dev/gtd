@@ -1,6 +1,6 @@
 // Service worker: funcionamento offline, cliques em notificações e verificação
 // periódica de lembretes em segundo plano (onde o browser o permitir).
-const CACHE = 'gtd-v2';
+const CACHE = 'gtd-v3';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/db.js', './js/store.js', './js/util.js', './js/icons.js', './js/ui.js',
@@ -96,7 +96,7 @@ async function checkDaily() {
   if (meta.last === today || meta.settings?.daily === false) return;
   await idb((db, res) => { const tx = db.transaction('meta', 'readwrite'); tx.objectStore('meta').put(today, 'lastDaily'); tx.oncomplete = () => res(); });
   const tasks = (await idb((db, res) => { const q = db.transaction('tasks').objectStore('tasks').getAll(); q.onsuccess = () => res(q.result); }))
-    .filter((t) => t.status === 'agora');
+    .filter((t) => t.status === 'agora' || (['depois', 'incubado'].includes(t.status) && t.execDate && t.execDate <= today));
   if (!tasks.length) return;
   const body = tasks.slice(0, 8).map((t) => '• ' + t.title).join('\n') + (tasks.length > 8 ? `\n+${tasks.length - 8} tarefas` : '');
   await self.registration.showNotification(`Agora: ${tasks.length} tarefa${tasks.length > 1 ? 's' : ''}`, {

@@ -232,3 +232,14 @@ input.invalid { border-color: var(--red) !important; }
 #toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 #toast button { border: 0; background: none; color: #9db4ff; font-weight: 700; cursor: pointer; padding: 4px; }
 @media (min-width: 900px) { #toast { bottom: 32px; } }
+
+/* Data de execução com o estado ao lado */
+.date-status { display: flex; align-items: center; gap: 8px; }
+.date-status input { flex: 1; min-width: 0; }
+.status-badge { flex: none; padding: 4px 10px; border-radius: 999px; font-size: .82rem; font-weight: 700; background: var(--surface-2); color: var(--muted); }
+.status-badge.st-agora { background: color-mix(in srgb, var(--agora) 18%, transparent); color: var(--agora); }
+.status-badge.st-depois { background: color-mix(in srgb, var(--depois) 18%, transparent); color: var(--depois); }
+.status-badge.st-incubado { background: var(--surface-2); color: var(--muted); }
+.status-badge.st-inbox { background: color-mix(in srgb, var(--inbox) 15%, transparent); color: var(--inbox); }
+.weekdays { margin-top: 8px; }
+.weekdays .chip { min-width: 46px; justify-content: center; }

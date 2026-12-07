@@ -1,7 +1,7 @@
 // Ecrãs da aplicação
 import * as S from './store.js';
 import { icon } from './icons.js';
-import { esc, fmtDate, html, toast } from './util.js';
+import { esc, fmtDate, html, toast, todayStr } from './util.js';
 import { sanitize, handleChecklistClick } from './richtext.js';
 import { renderAttachments } from './attachments.js';
 import { openEditor } from './editor.js';
@@ -10,7 +10,7 @@ import { openSheet, confirmSheet } from './ui.js';
 import * as notify from './notify.js';
 import * as geo from './geo.js';
 
-const count = (status) => S.state.tasks.filter((t) => t.status === status).length;
+const count = (status) => S.state.tasks.filter((t) => S.effStatus(t) === status).length;
 const activeIn = (pred) => S.state.tasks.filter((t) => S.ACTIVE.includes(t.status) && pred(t)).length;
 
 // ---------------- Início ----------------
@@ -39,7 +39,7 @@ export function sections() {
 }
 
 function urgentCount(status) {
-  return S.state.tasks.filter((t) => t.status === status && ['overdue', 'due'].includes(S.urgency(t))).length;
+  return S.state.tasks.filter((t) => S.effStatus(t) === status && ['overdue', 'due'].includes(S.urgency(t))).length;
 }
 
 export function renderHome(container, current = '') {
@@ -77,7 +77,7 @@ function taskRow(t, listKey) {
   if (t.waitingFor) meta.push(`<span class="m" title="Em espera de">${icon('user', 'xs')}${esc(t.waitingFor)}</span>`);
   if (t.projectId && !listKey.startsWith('p:')) { const p = S.getProject(t.projectId); if (p) meta.push(`<a class="m proj" href="#/projeto/${p.id}">${icon('folder', 'xs')}${esc(p.name)}</a>`); }
   for (const id of t.contextIds) { const c = S.getContext(id); if (c) meta.push(`<a class="m ctx" href="#/contexto/${c.id}">${esc(c.name)}</a>`); }
-  if (!listKey.startsWith('s:') && t.status !== 'inbox') meta.push(`<span class="m st">${S.STATUS[t.status]}</span>`);
+  if ((!listKey.startsWith('s:') && t.status !== 'inbox') || (listKey === 's:agora' && t.status !== 'agora')) meta.push(`<span class="m st">${S.STATUS[t.status]}</span>`);
   const inds = [
     desc ? `<span title="Tem descrição">${icon('sheet', 'xs')}</span>` : '',
     chk ? `<span title="Tem lista de verificação">${icon('checkbox', 'xs')}</span>` : '',
@@ -154,7 +154,9 @@ export function renderList(container, key, opts = {}) {
     e.preventDefault();
     const title = e.target.elements.q.value.trim();
     if (!title) return;
-    await S.saveTask(S.newTask({ ...structuredClone(defaults), title }));
+    const over = { ...structuredClone(defaults), title };
+    if (over.status === 'agora') over.execDate = todayStr();
+    await S.saveTask(S.newTask(over));
   });
   container.querySelectorAll('[data-sort]').forEach((b) => (b.onclick = () => {
     if (b.dataset.sort === 'manual' && !S.state.meta.orders[key]) S.setManualOrder(key, tasks.map((t) => t.id));

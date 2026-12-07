@@ -1,6 +1,6 @@
 // Estado da aplicação (em memória) sincronizado com IndexedDB.
 import * as db from './db.js';
-import { uid, todayStr, nowLocalStr, addInterval, daysBetween } from './util.js';
+import { uid, todayStr, nowLocalStr, addInterval, daysBetween, parseDate } from './util.js';
 
 export const STATUS = {
   inbox: 'Inbox',
@@ -44,6 +44,23 @@ export async function init() {
 export const saveMeta = (k) => db.put('meta', state.meta[k], k);
 
 // ---------- Tarefas ----------
+/** Estado que corresponde a um dia de execução: hoje/passado → Agora; futuro → Depois; a 3 meses ou mais → Incubado */
+export function statusForDate(execDate) {
+  if (!execDate) return null;
+  const today = todayStr();
+  if (execDate <= today) return 'agora';
+  if (execDate >= addInterval(today, 'mensal', 3)) return 'incubado';
+  return 'depois';
+}
+/** Estados que seguem automaticamente a data de execução */
+export const DATE_DRIVEN = ['inbox', 'agora', 'depois', 'incubado'];
+
+/** Estado efetivo para as listas: tarefas de Depois/Incubado cuja data de execução já chegou aparecem em Agora */
+export function effStatus(t) {
+  if ((t.status === 'depois' || t.status === 'incubado') && t.execDate && t.execDate <= todayStr()) return 'agora';
+  return t.status;
+}
+
 /** Contextos escolhidos por defeito numa tarefa nova (@casa e @trabalho) */
 export function defaultContextIds() {
   return state.contexts.filter((c) => ['@casa', '@trabalho'].includes(c.name.toLowerCase())).map((c) => c.id);
@@ -51,13 +68,32 @@ export function defaultContextIds() {
 
 /** Notificação predefinida: 8:00 do dia anterior à execução (ou ao prazo). Se já passou, 8:00 do próprio dia; se também já passou, nenhuma. */
 export function defaultNotifyAt(execDate, deadline) {
-  const base = execDate || deadline;
-  if (!base) return '';
   const now = nowLocalStr();
-  const dayBefore = `${addInterval(base, 'diaria', -1)}T08:00`;
-  if (dayBefore > now) return dayBefore;
-  const sameDay = `${base}T08:00`;
-  return sameDay > now ? sameDay : '';
+  const base = execDate || deadline;
+  if (base) {
+    const dayBefore = `${addInterval(base, 'diaria', -1)}T08:00`;
+    if (dayBefore > now) return dayBefore;
+    const sameDay = `${base}T08:00`;
+    if (sameDay > now) return sameDay;
+  }
+  // Sem datas (ou já passadas): próximas 8:00
+  const today = `${todayStr()}T08:00`;
+  return today > now ? today : `${addInterval(todayStr(), 'diaria', 1)}T08:00`;
+}
+
+/** Próxima ocorrência de uma recorrência a partir de uma data (YYYY-MM-DD ou com hora) */
+export function nextOccurrence(s, rec) {
+  const n = Math.max(1, Number(rec.interval) || 1);
+  if (rec.freq === 'semanal' && rec.days?.length) {
+    // days: 1=segunda … 7=domingo
+    const days = [...rec.days].sort();
+    const d = parseDate(s);
+    const wd = ((d.getDay() + 6) % 7) + 1;
+    const laterThisWeek = days.find((x) => x > wd);
+    const offset = laterThisWeek ? laterThisWeek - wd : 7 * n - wd + days[0];
+    return addInterval(s, 'diaria', offset);
+  }
+  return addInterval(s, rec.freq, n);
 }
 
 export function newTask(over = {}) {
@@ -106,20 +142,24 @@ export async function complete(task) {
   if (!task.recurrence) return setStatus(task, 'concluido');
   const done = { ...task, id: uid(), status: 'concluido', prevStatus: task.status, completedAt: Date.now(), recurrence: null, attachments: [] };
   await saveTask(done, false);
-  const { freq, interval } = task.recurrence;
-  const n = Math.max(1, Number(interval) || 1);
+  const rec = task.recurrence;
   const t = todayStr();
   const next = (s) => {
-    let v = addInterval(s, freq, n);
-    // Se estiver muito atrasada, salta para a próxima ocorrência futura
+    let v = nextOccurrence(s, rec);
+    // A próxima ocorrência fica sempre no futuro (salta as que já passaram)
     let guard = 0;
-    while (daysBetween(t, v.slice(0, 10)) < 0 && guard++ < 1000) v = addInterval(v, freq, n);
+    while (daysBetween(t, v.slice(0, 10)) <= 0 && guard++ < 1000) v = nextOccurrence(v, rec);
     return v;
   };
-  if (task.execDate) task.execDate = next(task.execDate);
-  else task.execDate = addInterval(t, freq, n);
-  if (task.deadline) task.deadline = next(task.deadline);
-  if (task.notifyAt) { task.notifyAt = next(task.notifyAt); task.notifiedFor = ''; }
+  // Uma única tarefa avança para a próxima ocorrência (nunca há duplicados por concluir)
+  const baseDate = task.execDate || task.deadline || t;
+  const newExec = next(baseDate);
+  const shift = daysBetween(baseDate, newExec);
+  task.execDate = newExec;
+  if (DATE_DRIVEN.includes(task.status)) task.status = statusForDate(newExec);
+  // Prazo e notificação mantêm a mesma distância ao dia de execução
+  if (task.deadline) task.deadline = addInterval(task.deadline, 'diaria', shift);
+  if (task.notifyAt) { task.notifyAt = addInterval(task.notifyAt, 'diaria', shift); task.notifiedFor = ''; }
   task.descHtml = task.descHtml.replace(/data-checked="true"/g, 'data-checked="false"');
   await saveTask(task);
 }
@@ -199,7 +239,7 @@ export async function deleteContext(c) {
 /** Devolve a definição de uma lista a partir da sua chave */
 export function listDef(key) {
   const [kind, id] = key.split(':');
-  if (kind === 's') return { key, title: STATUS[id], status: id, filter: (t) => t.status === id };
+  if (kind === 's') return { key, title: STATUS[id], status: id, filter: (t) => effStatus(t) === id };
   if (kind === 'p') {
     const p = getProject(id);
     return p && { key, title: p.name, project: p, filter: (t) => t.projectId === id && ACTIVE.includes(t.status) };
