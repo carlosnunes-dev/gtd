@@ -62,6 +62,48 @@ O telemóvel precisa de aceder à app por **HTTPS** (requisito para service work
 
 Qualquer outro alojamento estático com HTTPS (Netlify, Cloudflare Pages, Vercel…) também serve.
 
+### Num servidor próprio (VPS), numa subpasta
+
+Todos os caminhos da app são relativos, por isso funciona em qualquer subpasta (ex.: `https://exemplo.pt/gtd/`) sem alterações. Basta copiar os ficheiros para essa pasta do servidor web:
+
+```bash
+cd /var/www/html            # raiz do site (ajusta ao teu servidor)
+git clone https://github.com/carlosnunes-dev/gtd.git gtd
+# para atualizar mais tarde:
+cd gtd && git pull
+```
+
+Cuidados:
+
+- O endereço tem de terminar em `/` (`/gtd/`). Faz um redirecionamento de `/gtd` para `/gtd/`.
+- O `sw.js` não deve ficar em cache no browser, para as atualizações chegarem.
+- O `manifest.webmanifest` deve ser servido como `application/manifest+json`.
+- Bloqueia o acesso à pasta `.git`.
+
+**nginx** (dentro do bloco `server` do site com HTTPS):
+
+```nginx
+location = /gtd { return 301 /gtd/; }
+location /gtd/ {
+    alias /var/www/html/gtd/;
+    index index.html;
+    location ~ /\.git { deny all; }
+    location = /gtd/sw.js { add_header Cache-Control "no-cache"; }
+}
+types { application/manifest+json webmanifest; }
+```
+
+**Apache** (`/var/www/html/gtd/.htaccess`, com `AllowOverride` ativo):
+
+```apache
+DirectorySlash On
+AddType application/manifest+json .webmanifest
+<Files "sw.js">
+    Header set Cache-Control "no-cache"
+</Files>
+RedirectMatch 404 /\.git
+```
+
 > Os dados ficam só nesse dispositivo/browser. Usa *Exportar* nas Definições para fazer cópias ou passar os dados para outro dispositivo.
 
 ## Estrutura
