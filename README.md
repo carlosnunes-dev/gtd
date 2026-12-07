@@ -95,6 +95,21 @@ types { application/manifest+json webmanifest; }
 
 **Apache**: o repositório já inclui um `.htaccess` que trata de tudo isto. Só precisa de `AllowOverride All` (ou pelo menos `FileInfo Indexes Options AuthConfig`) para a pasta e, para os cabeçalhos de cache, do módulo `headers` (`a2enmod headers`).
 
+#### Publicação automática (GitHub Actions)
+
+O workflow `.github/workflows/deploy.yml` copia a app para o VPS (por `rsync` sobre SSH) sempre que há alterações no `main`, e pode ser corrido à mão em *Actions → Publicar no VPS → Run workflow*. Configuração, uma única vez:
+
+1. No servidor (por exemplo, pela consola web do fornecedor do VPS):
+   ```bash
+   apt install -y rsync
+   ssh-keygen -t ed25519 -f /root/gtd_deploy -N "" -C "github-actions-gtd"
+   cat /root/gtd_deploy.pub >> /root/.ssh/authorized_keys
+   cat /root/gtd_deploy        # copiar todo o conteúdo
+   rm /root/gtd_deploy /root/gtd_deploy.pub
+   ```
+2. No GitHub: *Settings → Secrets and variables → Actions → New repository secret*, nome `VPS_SSH_KEY`, valor = a chave privada copiada.
+3. Se a pasta do site não for `/var/www/html`, cria em *Variables* a variável `VPS_PATH` com o caminho completo (ex.: `/var/www/apensarem.net/gtd`).
+
 > Os dados ficam só nesse dispositivo/browser. Usa *Exportar* nas Definições para fazer cópias ou passar os dados para outro dispositivo.
 
 ## Estrutura
