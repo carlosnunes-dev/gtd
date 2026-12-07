@@ -60,6 +60,9 @@ function render() {
   $('#topbar').classList.toggle('home', route.name === 'home');
 
   const scroll = window.scrollY;
+  // Mantém o foco na caixa de captura para se poderem adicionar várias tarefas seguidas
+  const ae = document.activeElement;
+  const refocus = ae?.matches?.('.capture input') ? (ae.closest('#sidebar') ? '#sidebar .capture input' : '#view .capture input') : null;
   if (route.name === 'home') {
     if (homeList) {
       $('#title').textContent = S.STATUS[homeList];
@@ -71,6 +74,7 @@ function render() {
   else if (route.name === 'settings') renderSettings(view);
   if (route.href === render.prevHref) window.scrollTo(0, scroll); else window.scrollTo(0, 0);
   render.prevHref = route.href;
+  if (refocus) document.querySelector(refocus)?.focus();
 }
 
 function newTaskFromRoute() {

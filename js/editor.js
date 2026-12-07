@@ -35,6 +35,7 @@ export function openEditor(task = null, defaults = {}) {
       <div class="chips ctx-chips"></div>
       <div class="inline-add"><input name="newContext" placeholder="Novo contexto (ex.: @telefone)" maxlength="60"><button type="button" class="btn small" data-act="addctx">Adicionar</button></div>
     </div>
+    <p class="hint when-hint" hidden>Para Depois: indica o dia de execução e o prazo.</p>
     <div class="grid2">
       <label class="field"><span>${icon('calendar')} Dia de execução</span><input type="date" name="execDate" value="${t.execDate}"></label>
       <label class="field"><span>${icon('flag')} Prazo</span><input type="date" name="deadline" value="${t.deadline}"></label>
@@ -128,6 +129,23 @@ export function openEditor(task = null, defaults = {}) {
     }
     e.target.value = '';
     renderAtt();
+  });
+
+  // ----- Notificação predefinida (8:00 da véspera da execução/prazo) -----
+  const fe = form.elements;
+  let autoNotify = !t.notifyAt || t.notifyAt === S.defaultNotifyAt(t.execDate, t.deadline);
+  if (isNew && !t.notifyAt) fe.notifyAt.value = S.defaultNotifyAt(t.execDate, t.deadline);
+  const recalcNotify = () => { if (autoNotify) fe.notifyAt.value = S.defaultNotifyAt(fe.execDate.value, fe.deadline.value); };
+  fe.execDate.addEventListener('change', recalcNotify);
+  fe.deadline.addEventListener('change', recalcNotify);
+  fe.notifyAt.addEventListener('input', () => { autoNotify = !fe.notifyAt.value; });
+
+  // ----- Ao escolher Depois, pedir data de execução e prazo -----
+  fe.status.addEventListener('change', () => {
+    if (fe.status.value !== 'depois') return;
+    form.querySelector('.when-hint').hidden = false;
+    fe.execDate.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    if (!fe.execDate.value) setTimeout(() => fe.execDate.focus(), 300);
   });
 
   // ----- Notificação -----

@@ -67,7 +67,7 @@ export function openProcess(task) {
     { label: 'Delegar', sub: 'Fica em espera', icon: 'user', run: delegate },
     { label: 'Data ou hora específica', sub: 'Agenda', icon: 'calendar', run: schedule },
     { label: 'Para mim, tão rápido quanto possível', sub: 'Agora', icon: 'bolt', cls: 'primary', run: async () => { await S.setStatus(task, 'agora'); finish('Movida para Agora'); } },
-    { label: 'Para mim, mais tarde', sub: 'Depois', icon: 'clock', run: async () => { await S.setStatus(task, 'depois'); finish('Movida para Depois'); } },
+    { label: 'Para mim, mais tarde', sub: 'Depois', icon: 'clock', run: later },
   ]);
 
   const delegate = () => step('Delegar a quem?', 'A tarefa fica na lista "Em espera".', [
@@ -80,16 +80,27 @@ export function openProcess(task) {
     } },
   ], `<div class="field"><input placeholder="Nome da pessoa" maxlength="120" value="${esc(task.waitingFor)}"></div>`);
 
+  const later = () => step('Quando?', 'Indica o dia de execução e o prazo (podes deixar em branco). A notificação fica para as 8:00 do dia anterior.', [
+    { label: 'Mover para Depois', icon: 'clock', cls: 'primary', run: async () => {
+      const [ex, dl] = box.querySelectorAll('input');
+      task.execDate = ex.value;
+      task.deadline = dl.value;
+      if (!task.notifyAt) task.notifyAt = S.defaultNotifyAt(task.execDate, task.deadline);
+      await S.setStatus(task, 'depois');
+      finish('Movida para Depois');
+    } },
+  ], `<div class="grid2"><label class="field"><span>Dia de execução</span><input type="date" value="${task.execDate}"></label><label class="field"><span>Prazo</span><input type="date" value="${task.deadline}"></label></div>`);
+
   const schedule = () => step('Quando?', 'Define o dia de execução e, se quiseres, a hora da notificação.', [
     { label: 'Agendar', icon: 'calendar', cls: 'primary', run: async () => {
       const [d, h] = box.querySelectorAll('input');
       if (!d.value) return toast('Escolhe uma data');
       task.execDate = d.value;
-      if (h.value) task.notifyAt = `${d.value}T${h.value}`;
+      task.notifyAt = h.value ? `${d.value}T${h.value}` : (task.notifyAt || S.defaultNotifyAt(d.value, task.deadline));
       await S.setStatus(task, 'depois');
       finish('Agendada');
     } },
-  ], `<div class="grid2"><label class="field"><span>Dia</span><input type="date" value="${task.execDate}"></label><label class="field"><span>Hora (notificação)</span><input type="time"></label></div>`);
+  ], `<div class="grid2"><label class="field"><span>Dia</span><input type="date" value="${task.execDate}"></label><label class="field"><span>Hora (notificação; vazio = 8:00 da véspera)</span><input type="time"></label></div>`);
 
   actionable();
 }

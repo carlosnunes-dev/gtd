@@ -1,8 +1,11 @@
 // Notificações por data/hora.
 // Nota: sem servidor de push, o browser só garante disparar notificações enquanto a app
 // está aberta (ou em segundo plano recente). Ver README para detalhes.
-import { state, saveTask, ACTIVE, getContext } from './store.js';
-import { nowLocalStr } from './util.js';
+import { state, saveTask, ACTIVE, getContext, tasksFor } from './store.js';
+import { nowLocalStr, todayStr } from './util.js';
+import * as db from './db.js';
+
+export const DAILY_TIME = '08:00';
 
 export const supported = () => 'Notification' in window && 'serviceWorker' in navigator;
 export const permission = () => (supported() ? Notification.permission : 'unsupported');
@@ -40,6 +43,20 @@ export async function checkDue() {
   }
 }
 
+/** Resumo diário às 8:00 com as tarefas em Agora (uma vez por dia) */
+export async function checkDaily() {
+  if (permission() !== 'granted' || state.meta.settings.daily === false) return;
+  const today = todayStr();
+  if (nowLocalStr() < `${today}T${DAILY_TIME}`) return;
+  // O service worker pode já o ter enviado: a marca fica no IndexedDB
+  if ((await db.get('meta', 'lastDaily')) === today) return;
+  await db.put('meta', today, 'lastDaily');
+  const tasks = tasksFor('s:agora');
+  if (!tasks.length) return;
+  const body = tasks.slice(0, 8).map((t) => '• ' + t.title).join('\n') + (tasks.length > 8 ? `\n+${tasks.length - 8} tarefas` : '');
+  await show(`Agora: ${tasks.length} tarefa${tasks.length > 1 ? 's' : ''}`, { body, tag: 'resumo-diario', data: { url: './#/lista/agora' } });
+}
+
 /** Sincronização periódica (só Chrome/Edge com a app instalada): o service worker verifica lembretes em segundo plano */
 async function registerPeriodicSync() {
   try {
@@ -53,8 +70,9 @@ async function registerPeriodicSync() {
 let timer;
 export function start() {
   clearInterval(timer);
-  checkDue();
-  timer = setInterval(checkDue, 20000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkDue(); });
+  const tick = () => { checkDue(); checkDaily(); };
+  tick();
+  timer = setInterval(tick, 20000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
   if (permission() === 'granted') registerPeriodicSync();
 }

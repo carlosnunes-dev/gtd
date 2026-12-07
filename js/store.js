@@ -1,6 +1,6 @@
 // Estado da aplicação (em memória) sincronizado com IndexedDB.
 import * as db from './db.js';
-import { uid, todayStr, addInterval, daysBetween } from './util.js';
+import { uid, todayStr, nowLocalStr, addInterval, daysBetween } from './util.js';
 
 export const STATUS = {
   inbox: 'Inbox',
@@ -18,7 +18,7 @@ export const state = {
   tasks: [],
   projects: [],
   contexts: [],
-  meta: { orders: {}, sortModes: {}, settings: { geo: false }, geoInside: [] },
+  meta: { orders: {}, sortModes: {}, settings: { geo: false, daily: true }, geoInside: [] },
 };
 
 const listeners = new Set();
@@ -44,6 +44,22 @@ export async function init() {
 export const saveMeta = (k) => db.put('meta', state.meta[k], k);
 
 // ---------- Tarefas ----------
+/** Contextos escolhidos por defeito numa tarefa nova (@casa e @trabalho) */
+export function defaultContextIds() {
+  return state.contexts.filter((c) => ['@casa', '@trabalho'].includes(c.name.toLowerCase())).map((c) => c.id);
+}
+
+/** Notificação predefinida: 8:00 do dia anterior à execução (ou ao prazo). Se já passou, 8:00 do próprio dia; se também já passou, nenhuma. */
+export function defaultNotifyAt(execDate, deadline) {
+  const base = execDate || deadline;
+  if (!base) return '';
+  const now = nowLocalStr();
+  const dayBefore = `${addInterval(base, 'diaria', -1)}T08:00`;
+  if (dayBefore > now) return dayBefore;
+  const sameDay = `${base}T08:00`;
+  return sameDay > now ? sameDay : '';
+}
+
 export function newTask(over = {}) {
   return {
     id: uid(), title: '', descHtml: '', status: 'inbox', prevStatus: null,
@@ -51,6 +67,7 @@ export function newTask(over = {}) {
     contextIds: [], projectId: null, waitingFor: '', recurrence: null, attachments: [],
     createdAt: Date.now(), updatedAt: Date.now(), completedAt: null, trashedAt: null,
     ...over,
+    contextIds: over.contextIds ? [...new Set([...over.contextIds, ...defaultContextIds()])] : defaultContextIds(),
   };
 }
 

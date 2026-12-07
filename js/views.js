@@ -88,10 +88,11 @@ function taskRow(t, listKey) {
   const done = t.status === 'concluido', trash = t.status === 'lixo';
   const urgLabel = { overdue: 'Fora do prazo', due: 'Prazo a terminar', late: 'Data de execução passada' }[u];
   const expandable = desc || t.attachments?.length;
+  const inbox = t.status === 'inbox';
   return `
   <li class="task ${u ? 'urg-' + u : ''} ${done ? 'done' : ''}" data-id="${t.id}">
     ${trash ? `<span class="chk-space"></span>` : `<button class="chk ${done ? 'on' : ''}" data-a="toggle" aria-label="${done ? 'Marcar como por fazer' : 'Marcar como concluída'}">${icon('check')}</button>`}
-    <div class="tbody ${expandable ? 'expandable' : ''}" ${expandable ? 'data-a="expand" role="button" tabindex="0" aria-expanded="false"' : ''}>
+    <div class="tbody ${expandable || inbox ? 'expandable' : ''}" ${inbox ? 'data-a="edit" role="button" tabindex="0"' : expandable ? 'data-a="expand" role="button" tabindex="0" aria-expanded="false"' : ''}>
       <div class="ttl"><span class="title">${esc(t.title)}</span><span class="inds">${inds}</span>${urgLabel ? `<span class="sr-only">(${urgLabel})</span>` : ''}</div>
       ${meta.length ? `<div class="meta">${meta.join('')}</div>` : ''}
       <div class="details" hidden></div>
@@ -197,7 +198,7 @@ export function renderList(container, key, opts = {}) {
     }
   });
   ul.addEventListener('keydown', (e) => {
-    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-a="expand"]')) { e.preventDefault(); e.target.click(); }
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.tbody[data-a]')) { e.preventDefault(); e.target.click(); }
   });
   enableDrag(ul, key);
 }
@@ -369,6 +370,7 @@ export function renderSettings(container) {
         ${perm === 'default' ? `<button class="btn primary" data-perm>Ativar notificações</button>` : ''}
         ${perm === 'granted' ? `<button class="btn" data-test>Enviar notificação de teste</button>` : ''}
       </div>
+      <label class="check-field"><input type="checkbox" data-daily ${S.state.meta.settings.daily !== false ? 'checked' : ''}><span>Resumo diário às 8:00 com as tarefas em Agora</span></label>
       <p class="hint">As notificações por data e hora disparam enquanto a app está aberta ou em segundo plano. Com a app instalada no Android (Chrome), também é verificada periodicamente em segundo plano. Sem servidor, o browser não garante notificações com a app totalmente fechada — ver README.</p>
     </section>
     <section class="group pad">
@@ -392,6 +394,11 @@ export function renderSettings(container) {
     <p class="hint center">GTD · versão 1.0</p>`;
   container.querySelector('[data-perm]')?.addEventListener('click', async () => { await notify.requestPermission(); S.emit(); });
   container.querySelector('[data-test]')?.addEventListener('click', () => notify.show('Notificação de teste', { body: 'As notificações estão a funcionar.', tag: 'teste' }));
+  container.querySelector('[data-daily]').addEventListener('change', async (e) => {
+    S.state.meta.settings.daily = e.target.checked;
+    await S.saveMeta('settings');
+    if (e.target.checked) notify.checkDaily();
+  });
   container.querySelector('[data-geo]').addEventListener('change', async (e) => {
     S.state.meta.settings.geo = e.target.checked;
     await S.saveMeta('settings');
