@@ -93,16 +93,7 @@ location /gtd/ {
 types { application/manifest+json webmanifest; }
 ```
 
-**Apache** (`/var/www/html/gtd/.htaccess`, com `AllowOverride` ativo):
-
-```apache
-DirectorySlash On
-AddType application/manifest+json .webmanifest
-<Files "sw.js">
-    Header set Cache-Control "no-cache"
-</Files>
-RedirectMatch 404 /\.git
-```
+**Apache**: o repositório já inclui um `.htaccess` que trata de tudo isto. Só precisa de `AllowOverride All` (ou pelo menos `FileInfo Indexes Options AuthConfig`) para a pasta e, para os cabeçalhos de cache, do módulo `headers` (`a2enmod headers`).
 
 > Os dados ficam só nesse dispositivo/browser. Usa *Exportar* nas Definições para fazer cópias ou passar os dados para outro dispositivo.
 
