@@ -381,7 +381,7 @@ export function renderSettings(container) {
       <h2>${icon('pin')} Lembretes por localização</h2>
       <label class="check-field"><input type="checkbox" data-geo ${S.state.meta.settings.geo ? 'checked' : ''} ${geo.supported() ? '' : 'disabled'}><span>Acompanhar a minha localização enquanto a app está aberta</span></label>
       <p class="hint">Define a localização de cada contexto em <a href="#/contextos">Contextos</a>. Os browsers não permitem "geofences" em segundo plano: o lembrete só funciona com a app aberta no ecrã (ou recentemente em segundo plano).</p>
-      <p class="hint">Com esta opção ativa, as tarefas cujos contextos têm localização e ficam noutro sítio aparecem no fim das listas, esbatidas.</p>
+      <p class="hint">Com esta opção ativa, as tarefas em que todos os contextos têm localização e ficam noutro sítio aparecem no fim das listas, esbatidas.</p>
     </section>
     <section class="group pad">
       <h2>${icon('download')} Cópia de segurança</h2>

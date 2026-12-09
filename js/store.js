@@ -264,19 +264,16 @@ function dateSort(a, b) {
 }
 
 /**
- * Tarefa "noutro local": tem pelo menos um contexto com localização e não estou
- * na área de nenhum deles. Só se sabe com a posição atual conhecida.
+ * Tarefa "noutro local": todos os seus contextos têm localização e não estou
+ * na área de nenhum deles. Com um contexto sem localização fica no seu lugar.
+ * Só se sabe com a posição atual conhecida.
  */
 export function isElsewhere(t) {
-  if (!state.here || !ACTIVE.includes(t.status)) return false;
-  let located = false;
-  for (const id of t.contextIds) {
+  if (!state.here || !ACTIVE.includes(t.status) || !t.contextIds.length) return false;
+  return t.contextIds.every((id) => {
     const c = getContext(id);
-    if (!c?.location) continue;
-    if (state.here.has(id)) return false;
-    located = true;
-  }
-  return located;
+    return !c || (c.location && !state.here.has(id));
+  }) && t.contextIds.some((id) => getContext(id)?.location);
 }
 
 export const sortMode = (key) => state.meta.sortModes[key] || 'data';
