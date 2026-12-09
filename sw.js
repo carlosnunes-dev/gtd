@@ -1,6 +1,6 @@
 // Service worker: funcionamento offline, cliques em notificações e verificação
 // periódica de lembretes em segundo plano (onde o browser o permitir).
-const CACHE = 'gtd-v3';
+const CACHE = 'gtd-v4';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/db.js', './js/store.js', './js/util.js', './js/icons.js', './js/ui.js',

@@ -1,6 +1,6 @@
 // Lembretes por localização: enquanto a app está aberta, acompanha a posição e
 // avisa quando se entra na área de um contexto que tenha tarefas marcadas.
-import { state, saveMeta, ACTIVE } from './store.js';
+import { state, saveMeta, ACTIVE, emit } from './store.js';
 import { distanceM, toast } from './util.js';
 import { show } from './notify.js';
 
@@ -45,6 +45,15 @@ async function onPosition(pos) {
     }
   }
   if (changed) { state.meta.geoInside = [...inside]; saveMeta('geoInside'); }
+  // Posição atual conhecida: as listas passam a pôr no fim as tarefas de outros locais
+  const before = state.here;
+  state.here = inside;
+  if (!before || before.size !== inside.size || [...inside].some((id) => !before.has(id))) emit();
+}
+
+/** Recalcula onde estou (p.ex. depois de mudar a localização de um contexto) */
+export function refresh() {
+  if (lastPosition) onPosition({ coords: { latitude: lastPosition.lat, longitude: lastPosition.lng } });
 }
 
 export function start() {
@@ -55,4 +64,6 @@ export function start() {
 export function stop() {
   if (watchId !== null) navigator.geolocation.clearWatch(watchId);
   watchId = null;
+  lastPosition = null;
+  if (state.here) { state.here = null; emit(); }
 }
