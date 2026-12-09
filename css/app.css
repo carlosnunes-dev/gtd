@@ -121,6 +121,8 @@ a.nav-row:hover { background: var(--surface-2); }
 .task .chk:hover { border-color: var(--green); color: var(--green); }
 .task .chk.on { background: var(--green); border-color: var(--green); color: #fff; }
 .task.completing { opacity: .4; transform: translateX(12px); }
+.task.far { opacity: .6; }
+.task.far:hover, .task.far:focus-within { opacity: 1; }
 .task.done .title { text-decoration: line-through; color: var(--muted); }
 .tbody { flex: 1; min-width: 0; padding-top: 3px; }
 .tbody.expandable { cursor: pointer; }

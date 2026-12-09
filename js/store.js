@@ -19,6 +19,8 @@ export const state = {
   projects: [],
   contexts: [],
   meta: { orders: {}, sortModes: {}, settings: { geo: false, daily: true }, geoInside: [] },
+  /** Contextos com localização onde estou agora (Set de ids); null enquanto a posição atual não é conhecida */
+  here: null,
 };
 
 const listeners = new Set();
@@ -261,6 +263,22 @@ function dateSort(a, b) {
   return cmp(a.execDate, b.execDate) || cmp(a.deadline || '9999', b.deadline || '9999') || a.createdAt - b.createdAt;
 }
 
+/**
+ * Tarefa "noutro local": tem pelo menos um contexto com localização e não estou
+ * na área de nenhum deles. Só se sabe com a posição atual conhecida.
+ */
+export function isElsewhere(t) {
+  if (!state.here || !ACTIVE.includes(t.status)) return false;
+  let located = false;
+  for (const id of t.contextIds) {
+    const c = getContext(id);
+    if (!c?.location) continue;
+    if (state.here.has(id)) return false;
+    located = true;
+  }
+  return located;
+}
+
 export const sortMode = (key) => state.meta.sortModes[key] || 'data';
 
 export function tasksFor(key) {
@@ -276,6 +294,8 @@ export function tasksFor(key) {
     // Tarefas novas (sem posição) ficam no fim, pela ordem de data
     list.sort((a, b) => (pos.get(a.id) ?? 1e9) - (pos.get(b.id) ?? 1e9));
   }
+  // Tarefas de contextos noutro local vão para o fim, mantendo a ordem entre si
+  if (state.here) list.sort((a, b) => isElsewhere(a) - isElsewhere(b));
   return list;
 }
 

@@ -89,11 +89,12 @@ function taskRow(t, listKey) {
   const urgLabel = { overdue: 'Fora do prazo', due: 'Prazo a terminar', late: 'Data de execução passada' }[u];
   const expandable = desc || t.attachments?.length;
   const inbox = t.status === 'inbox';
+  const far = S.isElsewhere(t);
   return `
-  <li class="task ${u ? 'urg-' + u : ''} ${done ? 'done' : ''}" data-id="${t.id}">
+  <li class="task ${u ? 'urg-' + u : ''} ${done ? 'done' : ''} ${far ? 'far' : ''}" data-id="${t.id}">
     ${trash ? `<span class="chk-space"></span>` : `<button class="chk ${done ? 'on' : ''}" data-a="toggle" aria-label="${done ? 'Marcar como por fazer' : 'Marcar como concluída'}">${icon('check')}</button>`}
     <div class="tbody ${expandable || inbox ? 'expandable' : ''}" ${inbox ? 'data-a="edit" role="button" tabindex="0"' : expandable ? 'data-a="expand" role="button" tabindex="0" aria-expanded="false"' : ''}>
-      <div class="ttl"><span class="title">${esc(t.title)}</span><span class="inds">${inds}</span>${urgLabel ? `<span class="sr-only">(${urgLabel})</span>` : ''}</div>
+      <div class="ttl"><span class="title">${esc(t.title)}</span><span class="inds">${inds}</span>${urgLabel ? `<span class="sr-only">(${urgLabel})</span>` : ''}${far ? '<span class="sr-only">(noutro local)</span>' : ''}</div>
       ${meta.length ? `<div class="meta">${meta.join('')}</div>` : ''}
       <div class="details" hidden></div>
     </div>
@@ -348,6 +349,7 @@ export function editContext(c) {
     c.location = hasLoc ? { lat, lng, radius: Math.max(50, Number(f.elements.radius.value) || 150) } : null;
     await S.saveContext(c);
     s.close();
+    geo.refresh();
     if (hasLoc && !S.state.meta.settings.geo) toast('Ativa os lembretes por localização nas Definições');
   });
   f.querySelector('[data-del]').onclick = async () => {
@@ -379,6 +381,7 @@ export function renderSettings(container) {
       <h2>${icon('pin')} Lembretes por localização</h2>
       <label class="check-field"><input type="checkbox" data-geo ${S.state.meta.settings.geo ? 'checked' : ''} ${geo.supported() ? '' : 'disabled'}><span>Acompanhar a minha localização enquanto a app está aberta</span></label>
       <p class="hint">Define a localização de cada contexto em <a href="#/contextos">Contextos</a>. Os browsers não permitem "geofences" em segundo plano: o lembrete só funciona com a app aberta no ecrã (ou recentemente em segundo plano).</p>
+      <p class="hint">Com esta opção ativa, as tarefas cujos contextos têm localização e ficam noutro sítio aparecem no fim das listas, esbatidas.</p>
     </section>
     <section class="group pad">
       <h2>${icon('download')} Cópia de segurança</h2>
