@@ -1,0 +1,23 @@
+# Configuração Apache para servir a app numa subpasta (ex.: /gtd/)
+DirectoryIndex index.html
+DirectorySlash On
+Options -Indexes
+
+AddType application/manifest+json .webmanifest
+AddType text/javascript .js
+
+# O service worker não pode ficar em cache, para as atualizações chegarem
+<IfModule mod_headers.c>
+  <Files "sw.js">
+    Header set Cache-Control "no-cache"
+  </Files>
+  <FilesMatch "\.(html|webmanifest)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>
+
+# Não expor o repositório git nem ficheiros internos
+RedirectMatch 404 /\.git
+<FilesMatch "^(README\.md)$">
+  Require all denied
+</FilesMatch>

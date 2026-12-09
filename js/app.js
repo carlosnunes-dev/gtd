@@ -1,0 +1,135 @@
+// Arranque, navegação e esqueleto da interface
+import * as S from './store.js';
+import { icon } from './icons.js';
+import { renderHome, renderList, renderProjects, renderContexts, renderSettings } from './views.js';
+import { openEditor } from './editor.js';
+import * as notify from './notify.js';
+import * as geo from './geo.js';
+
+const $ = (s) => document.querySelector(s);
+const desktop = matchMedia('(min-width: 900px)');
+
+function parseRoute() {
+  const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+  const [a, b] = parts;
+  if (!a) return { name: 'home' };
+  if (a === 'lista' && S.STATUS[b]) return { name: 'list', key: `s:${b}`, href: `#/lista/${b}` };
+  if (a === 'projeto' && b) return { name: 'list', key: `p:${b}`, href: `#/projeto/${b}`, parent: '#/projetos' };
+  if (a === 'contexto' && b) return { name: 'list', key: `c:${b}`, href: `#/contexto/${b}`, parent: '#/contextos' };
+  if (a === 'espera') return { name: 'list', key: 'espera', href: '#/espera' };
+  if (a === 'agenda') return { name: 'list', key: 'agenda', href: '#/agenda' };
+  if (a === 'projetos') return { name: 'projects', title: 'Projetos', href: '#/projetos' };
+  if (a === 'contextos') return { name: 'contexts', title: 'Contextos', href: '#/contextos' };
+  if (a === 'definicoes') return { name: 'settings', title: 'Definições', href: '#/definicoes' };
+  if (a === 'tarefa') return { name: 'task', id: b };
+  return { name: 'home' };
+}
+
+let lastRoute = { name: 'home' };
+
+function render() {
+  let route = parseRoute();
+  if (route.name === 'task') {
+    // Ligação direta para uma tarefa (ex.: a partir de uma notificação)
+    const id = route.id;
+    const t = id === 'nova' ? null : S.getTask(id);
+    history.replaceState(null, '', lastRoute.href || '#/');
+    route = parseRoute();
+    if (t || id === 'nova') setTimeout(() => (t ? openEditor(t) : newTaskFromRoute()));
+  }
+  lastRoute = route;
+  const isDesk = desktop.matches;
+  const view = $('#view');
+  const side = $('#sidebar');
+
+  // Barra lateral (desktop): o ecrã inicial funciona como navegação
+  let homeList = null;
+  if (route.name === 'home' && isDesk) {
+    // No desktop, o ecrã inicial mostra a Inbox (ou a primeira lista com tarefas)
+    homeList = ['inbox', 'agora', 'depois'].find((s) => S.state.tasks.some((t) => t.status === s)) || 'inbox';
+  }
+  if (isDesk) renderHome(side.querySelector('.side-body'), homeList ? `#/lista/${homeList}` : route.href || '');
+
+  let title = 'GTD';
+  if (route.name === 'list') title = S.listDef(route.key)?.title || 'Lista';
+  else if (route.title) title = route.title;
+  $('#title').textContent = title;
+  document.title = route.name === 'home' ? 'GTD' : `${title} · GTD`;
+  $('#back').hidden = route.name === 'home' || isDesk;
+  $('#back').onclick = () => { location.hash = route.parent || '#/'; };
+  $('#topbar').classList.toggle('home', route.name === 'home');
+
+  const scroll = window.scrollY;
+  // Mantém o foco na caixa de captura para se poderem adicionar várias tarefas seguidas
+  const ae = document.activeElement;
+  const refocus = ae?.matches?.('.capture input') ? (ae.closest('#sidebar') ? '#sidebar .capture input' : '#view .capture input') : null;
+  if (route.name === 'home') {
+    if (homeList) {
+      $('#title').textContent = S.STATUS[homeList];
+      renderList(view, `s:${homeList}`);
+    } else renderHome(view);
+  } else if (route.name === 'list') renderList(view, route.key);
+  else if (route.name === 'projects') renderProjects(view);
+  else if (route.name === 'contexts') renderContexts(view);
+  else if (route.name === 'settings') renderSettings(view);
+  if (route.href === render.prevHref) window.scrollTo(0, scroll); else window.scrollTo(0, 0);
+  render.prevHref = route.href;
+  if (refocus) document.querySelector(refocus)?.focus();
+}
+
+function newTaskFromRoute() {
+  const r = parseRoute();
+  const defaults = {};
+  if (r.name === 'list') {
+    const def = S.listDef(r.key);
+    if (def?.status && !['concluido', 'lixo'].includes(def.status)) defaults.status = def.status;
+    if (def?.project) { defaults.projectId = def.project.id; defaults.status = 'agora'; }
+    if (def?.context) { defaults.contextIds = [def.context.id]; defaults.status = 'agora'; }
+  }
+  openEditor(null, defaults);
+}
+
+async function main() {
+  document.body.insertAdjacentHTML('afterbegin', `
+    <div id="layout">
+      <aside id="sidebar" aria-label="Secções">
+        <div class="side-head"><a href="#/" class="brand">${icon('checkCircle')} GTD</a><a href="#/definicoes" class="icon-btn" aria-label="Definições">${icon('gear')}</a></div>
+        <div class="side-body"></div>
+      </aside>
+      <main id="main">
+        <header id="topbar">
+          <button id="back" class="icon-btn" aria-label="Voltar" hidden>${icon('back')}</button>
+          <h1 id="title">GTD</h1>
+          <a href="#/definicoes" class="icon-btn mobile-only" aria-label="Definições">${icon('gear')}</a>
+        </header>
+        <div id="view"></div>
+      </main>
+    </div>
+    <button id="fab" aria-label="Nova tarefa" title="Nova tarefa (N)">${icon('plus')}</button>
+    <div id="toast" role="status" aria-live="polite"></div>`);
+  $('#fab').onclick = newTaskFromRoute;
+  document.addEventListener('keydown', (e) => {
+    if (e.key.toLowerCase() === 'n' && !e.ctrlKey && !e.metaKey && !e.altKey && !document.querySelector('dialog[open]') &&
+      !e.target.closest('input, textarea, select, [contenteditable]')) { e.preventDefault(); newTaskFromRoute(); }
+  });
+
+  await S.init();
+  S.subscribe(render);
+  window.addEventListener('hashchange', render);
+  desktop.addEventListener('change', render);
+  // Atualiza cores (atrasos) quando o dia muda e ao voltar à app
+  setInterval(() => { if (!document.querySelector('dialog[open]')) render(); }, 5 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !document.querySelector('dialog[open]')) render(); });
+  render();
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('SW', e));
+    navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.type === 'navigate') location.hash = e.data.url.split('#')[1] || '/'; });
+  }
+  notify.start();
+  geo.start();
+  if (navigator.storage?.persist) navigator.storage.persist();
+}
+
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.deferredInstall = e; });
+main();

@@ -1,0 +1,337 @@
+// Estado da aplicação (em memória) sincronizado com IndexedDB.
+import * as db from './db.js';
+import { uid, todayStr, nowLocalStr, addInterval, daysBetween, parseDate } from './util.js';
+
+export const STATUS = {
+  inbox: 'Inbox',
+  agora: 'Agora',
+  depois: 'Depois',
+  incubado: 'Incubado',
+  arquivado: 'Arquivado',
+  concluido: 'Concluídas',
+  lixo: 'Lixo',
+};
+/** Estados em que uma tarefa conta como "ativa" (por fazer) */
+export const ACTIVE = ['inbox', 'agora', 'depois'];
+
+export const state = {
+  tasks: [],
+  projects: [],
+  contexts: [],
+  meta: { orders: {}, sortModes: {}, settings: { geo: false, daily: true }, geoInside: [] },
+};
+
+const listeners = new Set();
+export const subscribe = (fn) => listeners.add(fn);
+export const emit = () => listeners.forEach((fn) => fn());
+
+export async function init() {
+  const [tasks, projects, contexts] = await Promise.all(['tasks', 'projects', 'contexts'].map(db.getAll));
+  state.tasks = tasks;
+  state.projects = projects;
+  state.contexts = contexts;
+  for (const k of Object.keys(state.meta)) {
+    const v = await db.get('meta', k);
+    if (v !== undefined) state.meta[k] = v;
+  }
+  if (!(await db.get('meta', 'seeded'))) {
+    // Contextos pré-existentes
+    for (const name of ['@casa', '@trabalho']) await saveContext({ id: uid(), name, location: null }, false);
+    await db.put('meta', true, 'seeded');
+  }
+}
+
+export const saveMeta = (k) => db.put('meta', state.meta[k], k);
+
+// ---------- Tarefas ----------
+/** Estado que corresponde a um dia de execução: hoje/passado → Agora; futuro → Depois; a 3 meses ou mais → Incubado */
+export function statusForDate(execDate) {
+  if (!execDate) return null;
+  const today = todayStr();
+  if (execDate <= today) return 'agora';
+  if (execDate >= addInterval(today, 'mensal', 3)) return 'incubado';
+  return 'depois';
+}
+/** Estados que seguem automaticamente a data de execução */
+export const DATE_DRIVEN = ['inbox', 'agora', 'depois', 'incubado'];
+
+/** Estado efetivo para as listas: tarefas de Depois/Incubado cuja data de execução já chegou aparecem em Agora */
+export function effStatus(t) {
+  if ((t.status === 'depois' || t.status === 'incubado') && t.execDate && t.execDate <= todayStr()) return 'agora';
+  return t.status;
+}
+
+/** Contextos escolhidos por defeito numa tarefa nova (@casa e @trabalho) */
+export function defaultContextIds() {
+  return state.contexts.filter((c) => ['@casa', '@trabalho'].includes(c.name.toLowerCase())).map((c) => c.id);
+}
+
+/** Notificação predefinida: 8:00 do dia anterior à execução (ou ao prazo). Se já passou, 8:00 do próprio dia; se também já passou, nenhuma. */
+export function defaultNotifyAt(execDate, deadline) {
+  const now = nowLocalStr();
+  const base = execDate || deadline;
+  if (base) {
+    const dayBefore = `${addInterval(base, 'diaria', -1)}T08:00`;
+    if (dayBefore > now) return dayBefore;
+    const sameDay = `${base}T08:00`;
+    if (sameDay > now) return sameDay;
+  }
+  // Sem datas (ou já passadas): próximas 8:00
+  const today = `${todayStr()}T08:00`;
+  return today > now ? today : `${addInterval(todayStr(), 'diaria', 1)}T08:00`;
+}
+
+/** Próxima ocorrência de uma recorrência a partir de uma data (YYYY-MM-DD ou com hora) */
+export function nextOccurrence(s, rec) {
+  const n = Math.max(1, Number(rec.interval) || 1);
+  if (rec.freq === 'semanal' && rec.days?.length) {
+    // days: 1=segunda … 7=domingo
+    const days = [...rec.days].sort();
+    const d = parseDate(s);
+    const wd = ((d.getDay() + 6) % 7) + 1;
+    const laterThisWeek = days.find((x) => x > wd);
+    const offset = laterThisWeek ? laterThisWeek - wd : 7 * n - wd + days[0];
+    return addInterval(s, 'diaria', offset);
+  }
+  return addInterval(s, rec.freq, n);
+}
+
+export function newTask(over = {}) {
+  return {
+    id: uid(), title: '', descHtml: '', status: 'inbox', prevStatus: null,
+    execDate: '', deadline: '', notifyAt: '', notifiedFor: '', notifyOnLocation: false,
+    contextIds: [], projectId: null, waitingFor: '', recurrence: null, attachments: [],
+    createdAt: Date.now(), updatedAt: Date.now(), completedAt: null, trashedAt: null,
+    ...over,
+    contextIds: over.contextIds ? [...new Set([...over.contextIds, ...defaultContextIds()])] : defaultContextIds(),
+  };
+}
+
+export const getTask = (id) => state.tasks.find((t) => t.id === id);
+
+export async function saveTask(task, notify = true) {
+  task.updatedAt = Date.now();
+  const i = state.tasks.findIndex((t) => t.id === task.id);
+  if (i >= 0) state.tasks[i] = task; else state.tasks.push(task);
+  await db.put('tasks', task);
+  if (notify) emit();
+  return task;
+}
+
+export async function setStatus(task, status) {
+  if (status === task.status) return;
+  if (status === 'concluido') task.completedAt = Date.now();
+  if (status === 'lixo') task.trashedAt = Date.now();
+  task.prevStatus = task.status;
+  task.status = status;
+  await saveTask(task);
+}
+
+/** Restaura uma tarefa (de concluídas ou do lixo) para o estado anterior */
+export async function restore(task) {
+  const back = task.prevStatus && !['concluido', 'lixo'].includes(task.prevStatus) ? task.prevStatus : 'inbox';
+  task.prevStatus = task.status;
+  task.status = back;
+  task.completedAt = null;
+  task.trashedAt = null;
+  await saveTask(task);
+}
+
+/** Marca como concluída. Se for recorrente, guarda uma cópia concluída e avança as datas. */
+export async function complete(task) {
+  if (!task.recurrence) return setStatus(task, 'concluido');
+  const done = { ...task, id: uid(), status: 'concluido', prevStatus: task.status, completedAt: Date.now(), recurrence: null, attachments: [] };
+  await saveTask(done, false);
+  const rec = task.recurrence;
+  const t = todayStr();
+  const next = (s) => {
+    let v = nextOccurrence(s, rec);
+    // A próxima ocorrência fica sempre no futuro (salta as que já passaram)
+    let guard = 0;
+    while (daysBetween(t, v.slice(0, 10)) <= 0 && guard++ < 1000) v = nextOccurrence(v, rec);
+    return v;
+  };
+  // Uma única tarefa avança para a próxima ocorrência (nunca há duplicados por concluir)
+  const baseDate = task.execDate || task.deadline || t;
+  const newExec = next(baseDate);
+  const shift = daysBetween(baseDate, newExec);
+  task.execDate = newExec;
+  if (DATE_DRIVEN.includes(task.status)) task.status = statusForDate(newExec);
+  // Prazo e notificação mantêm a mesma distância ao dia de execução
+  if (task.deadline) task.deadline = addInterval(task.deadline, 'diaria', shift);
+  if (task.notifyAt) { task.notifyAt = addInterval(task.notifyAt, 'diaria', shift); task.notifiedFor = ''; }
+  task.descHtml = task.descHtml.replace(/data-checked="true"/g, 'data-checked="false"');
+  await saveTask(task);
+}
+
+export async function deleteForever(task) {
+  for (const a of task.attachments || []) {
+    // Uma cópia concluída de tarefa recorrente pode partilhar ficheiros: só apaga se ninguém os usar
+    if (!state.tasks.some((t) => t.id !== task.id && t.attachments?.some((b) => b.id === a.id))) await db.del('files', a.id);
+  }
+  state.tasks = state.tasks.filter((t) => t.id !== task.id);
+  await db.del('tasks', task.id);
+  emit();
+}
+
+export async function emptyTrash() {
+  for (const t of state.tasks.filter((t) => t.status === 'lixo')) await deleteForever(t);
+}
+
+// ---------- Anexos ----------
+export async function addFile(file) {
+  const id = uid();
+  await db.put('files', { id, name: file.name, type: file.type, size: file.size, blob: file });
+  return { id, name: file.name, type: file.type, size: file.size };
+}
+export const getFile = (id) => db.get('files', id);
+export const removeFile = (id) => db.del('files', id);
+
+// ---------- Projetos ----------
+export const getProject = (id) => state.projects.find((p) => p.id === id);
+export async function saveProject(p, notify = true) {
+  const i = state.projects.findIndex((x) => x.id === p.id);
+  if (i >= 0) state.projects[i] = p; else state.projects.push(p);
+  await db.put('projects', p);
+  if (notify) emit();
+  return p;
+}
+export async function createProject(name) {
+  const existing = state.projects.find((p) => p.name.toLowerCase() === name.trim().toLowerCase());
+  return existing || saveProject({ id: uid(), name: name.trim(), createdAt: Date.now() }, false);
+}
+export async function deleteProject(p) {
+  for (const t of state.tasks.filter((t) => t.projectId === p.id)) { t.projectId = null; await saveTask(t, false); }
+  state.projects = state.projects.filter((x) => x.id !== p.id);
+  await db.del('projects', p.id);
+  emit();
+}
+
+// ---------- Contextos ----------
+export const getContext = (id) => state.contexts.find((c) => c.id === id);
+export async function saveContext(c, notify = true) {
+  const i = state.contexts.findIndex((x) => x.id === c.id);
+  if (i >= 0) state.contexts[i] = c; else state.contexts.push(c);
+  await db.put('contexts', c);
+  if (notify) emit();
+  return c;
+}
+export function normalizeContextName(name) {
+  name = name.trim().replace(/\s+/g, '-');
+  return name.startsWith('@') ? name : '@' + name;
+}
+export async function createContext(name) {
+  name = normalizeContextName(name);
+  const existing = state.contexts.find((c) => c.name.toLowerCase() === name.toLowerCase());
+  return existing || saveContext({ id: uid(), name, location: null }, false);
+}
+export async function deleteContext(c) {
+  for (const t of state.tasks.filter((t) => t.contextIds.includes(c.id))) {
+    t.contextIds = t.contextIds.filter((id) => id !== c.id);
+    await saveTask(t, false);
+  }
+  state.contexts = state.contexts.filter((x) => x.id !== c.id);
+  await db.del('contexts', c.id);
+  emit();
+}
+
+// ---------- Listas ----------
+/** Devolve a definição de uma lista a partir da sua chave */
+export function listDef(key) {
+  const [kind, id] = key.split(':');
+  if (kind === 's') return { key, title: STATUS[id], status: id, filter: (t) => effStatus(t) === id };
+  if (kind === 'p') {
+    const p = getProject(id);
+    return p && { key, title: p.name, project: p, filter: (t) => t.projectId === id && ACTIVE.includes(t.status) };
+  }
+  if (kind === 'c') {
+    const c = getContext(id);
+    return c && { key, title: c.name, context: c, filter: (t) => t.contextIds.includes(id) && ACTIVE.includes(t.status) };
+  }
+  if (kind === 'espera') return { key, title: 'Em espera', filter: (t) => !!t.waitingFor && ACTIVE.includes(t.status) };
+  if (kind === 'agenda') return { key, title: 'Agenda', filter: (t) => !!t.execDate && ACTIVE.includes(t.status) };
+  return null;
+}
+
+const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+function dateSort(a, b) {
+  // Sem data de execução vão para o fim
+  if (a.execDate && !b.execDate) return -1;
+  if (!a.execDate && b.execDate) return 1;
+  return cmp(a.execDate, b.execDate) || cmp(a.deadline || '9999', b.deadline || '9999') || a.createdAt - b.createdAt;
+}
+
+export const sortMode = (key) => state.meta.sortModes[key] || 'data';
+
+export function tasksFor(key) {
+  const def = listDef(key);
+  if (!def) return [];
+  const list = state.tasks.filter(def.filter);
+  if (def.status === 'concluido') list.sort((a, b) => b.completedAt - a.completedAt);
+  else if (def.status === 'lixo') list.sort((a, b) => b.trashedAt - a.trashedAt);
+  else list.sort(dateSort);
+  if (sortMode(key) === 'manual') {
+    const order = state.meta.orders[key] || [];
+    const pos = new Map(order.map((id, i) => [id, i]));
+    // Tarefas novas (sem posição) ficam no fim, pela ordem de data
+    list.sort((a, b) => (pos.get(a.id) ?? 1e9) - (pos.get(b.id) ?? 1e9));
+  }
+  return list;
+}
+
+export async function setManualOrder(key, ids) {
+  state.meta.orders[key] = ids;
+  state.meta.sortModes[key] = 'manual';
+  await saveMeta('orders');
+  await saveMeta('sortModes');
+  emit();
+}
+export async function setSortMode(key, mode) {
+  state.meta.sortModes[key] = mode;
+  await saveMeta('sortModes');
+  emit();
+}
+
+/** Nível de urgência para a cor: overdue (vermelho a piscar), due (vermelho), late (laranja) */
+export function urgency(t) {
+  if (!ACTIVE.includes(t.status)) return '';
+  const today = todayStr();
+  if (t.deadline) {
+    const d = daysBetween(today, t.deadline);
+    if (d < 0) return 'overdue';
+    if (d <= 2) return 'due';
+  }
+  if (t.execDate && daysBetween(today, t.execDate) < 0) return 'late';
+  return '';
+}
+
+export const hasChecklist = (t) => /data-checked=/.test(t.descHtml || '');
+export function hasDescription(t) {
+  if (!t.descHtml) return false;
+  return hasChecklist(t) || t.descHtml.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim().length > 0;
+}
+
+// ---------- Cópia de segurança ----------
+export async function exportData() {
+  const files = await db.getAll('files');
+  const filesOut = await Promise.all(files.map(async (f) => ({
+    ...f, blob: undefined, dataUrl: await new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f.blob); }),
+  })));
+  return { app: 'gtd', version: 1, exportedAt: new Date().toISOString(), tasks: state.tasks, projects: state.projects, contexts: state.contexts, meta: state.meta, files: filesOut };
+}
+
+export async function importData(data) {
+  if (data?.app !== 'gtd') throw new Error('Ficheiro inválido');
+  for (const s of db.STORES) await db.clear(s);
+  for (const t of data.tasks || []) await db.put('tasks', t);
+  for (const p of data.projects || []) await db.put('projects', p);
+  for (const c of data.contexts || []) await db.put('contexts', c);
+  for (const f of data.files || []) {
+    const blob = await (await fetch(f.dataUrl)).blob();
+    await db.put('files', { id: f.id, name: f.name, type: f.type, size: f.size, blob });
+  }
+  for (const [k, v] of Object.entries(data.meta || {})) await db.put('meta', v, k);
+  await db.put('meta', true, 'seeded');
+  await init();
+  emit();
+}
