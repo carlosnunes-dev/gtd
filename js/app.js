@@ -58,6 +58,7 @@ function render() {
   $('#back').hidden = route.name === 'home' || isDesk;
   $('#back').onclick = () => { location.hash = route.parent || '#/'; };
   $('#topbar').classList.toggle('home', route.name === 'home');
+  renderTabbar(route);
 
   const scroll = window.scrollY;
   // Mantém o foco na caixa de captura para se poderem adicionar várias tarefas seguidas
@@ -75,6 +76,22 @@ function render() {
   if (route.href === render.prevHref) window.scrollTo(0, scroll); else window.scrollTo(0, 0);
   render.prevHref = route.href;
   if (refocus) document.querySelector(refocus)?.focus();
+}
+
+// Barra de navegação inferior (telemóvel): vistas sempre visíveis; a Inbox só aparece se tiver tarefas
+function renderTabbar(route) {
+  const inboxN = S.state.tasks.filter((t) => S.effStatus(t) === 'inbox').length;
+  const h = route.href || '';
+  const tabs = [
+    inboxN > 0 && { href: '#/lista/inbox', icon: 'inbox', label: 'Inbox', n: inboxN, on: h === '#/lista/inbox' },
+    { href: '#/lista/agora', icon: 'bolt', label: 'Agora', on: h === '#/lista/agora' },
+    { href: '#/lista/depois', icon: 'clock', label: 'Depois', on: h === '#/lista/depois' },
+    { href: '#/projetos', icon: 'folder', label: 'Projetos', on: h.startsWith('#/projet') },
+    { href: '#/contextos', icon: 'at', label: 'Contextos', on: h.startsWith('#/context') },
+  ].filter(Boolean);
+  tabs.push({ href: '#/', icon: 'more', label: 'Mais', on: !tabs.some((t) => t.on) && h !== '#/definicoes' });
+  $('#tabbar').innerHTML = tabs.map((t) => `<a href="${t.href}" class="${t.on ? 'on' : ''}"${t.on ? ' aria-current="page"' : ''}>` +
+    `<span class="tab-ic">${icon(t.icon)}${t.n ? `<span class="tab-n">${t.n > 99 ? '99+' : t.n}</span>` : ''}</span><span class="tab-lbl">${t.label}</span></a>`).join('');
 }
 
 function newTaskFromRoute() {
@@ -105,6 +122,7 @@ async function main() {
         <div id="view"></div>
       </main>
     </div>
+    <nav id="tabbar" class="mobile-only" aria-label="Vistas"></nav>
     <button id="fab" aria-label="Nova tarefa" title="Nova tarefa (N)">${icon('plus')}</button>
     <div id="toast" role="status" aria-live="polite"></div>`);
   $('#fab').onclick = newTaskFromRoute;
