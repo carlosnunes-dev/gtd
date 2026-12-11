@@ -29,7 +29,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 /* ---------- Layout ---------- */
 #sidebar { display: none; }
-#main { min-height: 100vh; padding-bottom: calc(96px + var(--safe-b)); }
+#main { min-height: 100vh; padding-bottom: calc(160px + var(--safe-b)); }
 #topbar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 6px; padding: calc(8px + var(--safe-t)) 12px 8px;
   background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 #topbar h1 { flex: 1; margin: 0; font-size: 1.25rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 4px; }
@@ -56,6 +56,21 @@ button, input, select, textarea { font: inherit; color: inherit; }
   #fab { right: 32px; bottom: 32px; }
 }
 
+/* ---------- Barra de navegação inferior (telemóvel) ---------- */
+#tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 9; display: flex; padding: 6px 4px calc(6px + var(--safe-b));
+  background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border-top: 1px solid var(--border); border-radius: 18px 18px 0 0; box-shadow: 0 -4px 20px rgba(20, 25, 40, .06); }
+#tabbar a { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 0; border-radius: 12px;
+  text-decoration: none; color: var(--muted); -webkit-tap-highlight-color: transparent; }
+#tabbar a.on { color: var(--primary); }
+#tabbar a.on .tab-lbl { font-weight: 700; }
+#tabbar .tab-ic { position: relative; display: grid; place-items: center; }
+#tabbar .ic { width: 26px; height: 26px; stroke-width: 1.8; }
+#tabbar .tab-lbl { font-size: clamp(.66rem, 2.9vw, .8rem); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+#tabbar .tab-n { position: absolute; top: -4px; left: 16px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--inbox);
+  color: #fff; font-size: .7rem; font-weight: 700; display: grid; place-items: center; line-height: 1; }
+@media (max-width: 360px) { #tabbar .ic { width: 24px; height: 24px; } }
+
 /* ---------- Botões ---------- */
 .icon-btn { display: inline-grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 12px; background: transparent; color: var(--muted); cursor: pointer; text-decoration: none; flex: none; }
 .icon-btn:hover { background: var(--surface-2); color: var(--text); }
@@ -72,7 +87,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .link-btn { border: 0; background: none; color: var(--primary); cursor: pointer; padding: 10px 0; text-decoration: underline; }
 .file-btn { cursor: pointer; }
 .row-btns { display: flex; gap: 8px; flex-wrap: wrap; }
-#fab { position: fixed; right: 18px; bottom: calc(20px + var(--safe-b)); z-index: 10; width: 60px; height: 60px; border-radius: 20px; border: 0; background: var(--primary); color: var(--primary-ink); box-shadow: 0 6px 20px rgba(47, 91, 234, .4); cursor: pointer; display: grid; place-items: center; }
+#fab { position: fixed; right: 18px; bottom: calc(84px + var(--safe-b)); z-index: 10; width: 60px; height: 60px; border-radius: 20px; border: 0; background: var(--primary); color: var(--primary-ink); box-shadow: 0 6px 20px rgba(47, 91, 234, .4); cursor: pointer; display: grid; place-items: center; }
 #fab .ic { width: 28px; height: 28px; }
 
 /* ---------- Início ---------- */
@@ -230,7 +245,7 @@ input.invalid { border-color: var(--red) !important; }
 .proc-opt small { font-weight: 400; opacity: .8; }
 
 /* ---------- Toast ---------- */
-#toast { position: fixed; left: 50%; bottom: calc(92px + var(--safe-b)); transform: translate(-50%, 20px); opacity: 0; pointer-events: none; z-index: 100; display: flex; align-items: center; gap: 12px; background: #23283a; color: #fff; padding: 10px 16px; border-radius: 12px; box-shadow: 0 6px 24px rgba(0, 0, 0, .25); transition: .2s; max-width: calc(100vw - 32px); }
+#toast { position: fixed; left: 50%; bottom: calc(156px + var(--safe-b)); transform: translate(-50%, 20px); opacity: 0; pointer-events: none; z-index: 100; display: flex; align-items: center; gap: 12px; background: #23283a; color: #fff; padding: 10px 16px; border-radius: 12px; box-shadow: 0 6px 24px rgba(0, 0, 0, .25); transition: .2s; max-width: calc(100vw - 32px); }
 #toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 #toast button { border: 0; background: none; color: #9db4ff; font-weight: 700; cursor: pointer; padding: 4px; }
 @media (min-width: 900px) { #toast { bottom: 32px; } }
