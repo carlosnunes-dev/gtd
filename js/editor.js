@@ -31,7 +31,7 @@ export function openEditor(task = null, defaults = {}) {
       <label class="field"><span>Projeto</span>
         <select name="projectId">
           <option value="">Sem projeto</option>
-          ${S.state.projects.slice().sort((a, b) => a.name.localeCompare(b.name, 'pt')).map((p) => `<option value="${p.id}" ${p.id === t.projectId ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
+          ${S.state.projects.filter((p) => !p.archived || p.id === t.projectId).sort((a, b) => a.name.localeCompare(b.name, 'pt')).map((p) => `<option value="${p.id}" ${p.id === t.projectId ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
           <option value="__new">+ Novo projeto…</option>
         </select>
         <input name="newProject" class="mt" placeholder="Nome do novo projeto" hidden maxlength="120"></label>
