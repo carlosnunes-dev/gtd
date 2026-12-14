@@ -20,6 +20,7 @@ Não tem servidor nem conta: os dados ficam guardados **no próprio dispositivo*
   Indicadores: 📄 folha = tem descrição; ☑ caixa com visto = tem lista de verificação; 📎 anexos; 🔁 recorrente; 📍 lembrete por localização.
   Tocar na tarefa mostra a descrição, onde se podem marcar as caixas.
 - Ordenação **por data de execução** (por defeito) ou **manual** (arrastar pela pega ⠿; funciona com toque e rato). A ordem manual é guardada por lista.
+- **Pesquisa e filtros**: a lupa à direita da ordenação abre uma caixa que pesquisa nos títulos e nas notas (sem distinguir maiúsculas nem acentos). Os resultados aparecem divididos entre a lista atual e as **restantes listas**. Os filtros (data de execução, prazo, projeto, contexto, estado, em espera, com anexos, com lista de verificação, recorrentes) aplicam-se a ambos; sem texto, filtram só a lista atual. Fechar a pesquisa limpa-a.
 - Cores: **laranja** quando o dia de execução já passou; **vermelho** a partir de 2 dias antes do prazo; **vermelho a piscar** quando o prazo foi ultrapassado.
 - Concluir uma tarefa recorrente guarda uma cópia em Concluídas e avança as datas para a próxima ocorrência.
 - Tarefas novas vêm com `@casa` e `@trabalho` escolhidos e com dia de execução **hoje** (estado Agora); tocar numa tarefa da Inbox abre a edição.

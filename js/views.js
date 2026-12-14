@@ -9,6 +9,7 @@ import { openProcess } from './process.js';
 import { openSheet, confirmSheet } from './ui.js';
 import * as notify from './notify.js';
 import * as geo from './geo.js';
+import * as Q from './search.js';
 
 const count = (status) => S.state.tasks.filter((t) => S.effStatus(t) === status).length;
 const activeIn = (pred) => S.state.tasks.filter((t) => S.ACTIVE.includes(t.status) && pred(t)).length;
@@ -67,7 +68,7 @@ export function renderHome(container, current = '') {
 }
 
 // ---------------- Linha de tarefa ----------------
-function taskRow(t, listKey) {
+function taskRow(t, listKey, ts = []) {
   const u = S.urgency(t);
   const desc = S.hasDescription(t), chk = S.hasChecklist(t);
   const meta = [];
@@ -94,7 +95,8 @@ function taskRow(t, listKey) {
   <li class="task ${u ? 'urg-' + u : ''} ${done ? 'done' : ''} ${far ? 'far' : ''}" data-id="${t.id}">
     ${trash ? `<span class="chk-space"></span>` : `<button class="chk ${done ? 'on' : ''}" data-a="toggle" aria-label="${done ? 'Marcar como por fazer' : 'Marcar como concluída'}">${icon('check')}</button>`}
     <div class="tbody ${expandable || inbox ? 'expandable' : ''}" ${inbox ? 'data-a="edit" role="button" tabindex="0"' : expandable ? 'data-a="expand" role="button" tabindex="0" aria-expanded="false"' : ''}>
-      <div class="ttl"><span class="title">${esc(t.title)}</span><span class="inds">${inds}</span>${urgLabel ? `<span class="sr-only">(${urgLabel})</span>` : ''}${far ? '<span class="sr-only">(noutro local)</span>' : ''}</div>
+      <div class="ttl"><span class="title">${Q.highlight(t.title, ts)}</span><span class="inds">${inds}</span>${urgLabel ? `<span class="sr-only">(${urgLabel})</span>` : ''}${far ? '<span class="sr-only">(noutro local)</span>' : ''}</div>
+      ${ts.length && Q.snippet(t, ts) ? `<div class="snip">${Q.snippet(t, ts)}</div>` : ''}
       ${meta.length ? `<div class="meta">${meta.join('')}</div>` : ''}
       <div class="details" hidden></div>
     </div>
@@ -134,6 +136,8 @@ export function renderList(container, key, opts = {}) {
   const canAdd = !['concluido', 'lixo'].includes(def.status);
   const dateLabel = def.status === 'concluido' ? 'Data de conclusão' : def.status === 'lixo' ? 'Data de eliminação' : 'Data de execução';
 
+  const st = Q.searchState(key);
+
   container.innerHTML = `
     <div class="list-head">
       ${opts.showTitle ? `<h1 class="list-title">${esc(def.title)}</h1>` : ''}
@@ -146,10 +150,84 @@ export function renderList(container, key, opts = {}) {
         ${def.context ? `<button class="btn small ghost" data-ctx-edit>${icon('pencil', 'xs')} Contexto</button>` : ''}
         ${def.status === 'lixo' && tasks.length ? `<button class="btn small danger" data-empty-trash>${icon('trash', 'xs')} Esvaziar lixo</button>` : ''}
       </div>
+      <button class="icon-btn search-toggle ${st.open ? 'on' : ''}" data-search-toggle aria-label="Pesquisar e filtrar" title="Pesquisar e filtrar" aria-expanded="${st.open}">${icon('search')}</button>
     </div>
+    <div class="search-area" ${st.open ? '' : 'hidden'}></div>
     ${canAdd ? `<form class="capture small" autocomplete="off"><input name="q" placeholder="Adicionar a ${esc(def.title)}…" maxlength="300" aria-label="Adicionar tarefa a ${esc(def.title)}"><button class="icon-btn" aria-label="Adicionar">${icon('plus')}</button></form>` : ''}
-    ${tasks.length ? `<ul class="tasks ${mode === 'manual' ? 'manual' : ''}">${tasks.map((t) => taskRow(t, key)).join('')}</ul>`
-      : `<div class="empty">${icon('checkCircle')}<p>${def.status === 'inbox' ? 'Inbox vazia. Tudo processado!' : 'Sem tarefas nesta lista.'}</p></div>`}`;
+    <div class="results"></div>`;
+
+  const area = container.querySelector('.search-area');
+  const results = container.querySelector('.results');
+  const searching = () => st.open && (Q.terms(st.q).length || Q.activeFilterCount(st.f));
+
+  // Desenha só os resultados (não a barra), para não perder o foco ao escrever
+  const drawResults = () => {
+    const ts = st.open ? Q.terms(st.q) : [];
+    const f = st.open ? st.f : {};
+    if (!searching()) {
+      results.innerHTML = tasks.length ? `<ul class="tasks ${mode === 'manual' ? 'manual' : ''}">${tasks.map((t) => taskRow(t, key)).join('')}</ul>`
+        : `<div class="empty">${icon('checkCircle')}<p>${def.status === 'inbox' ? 'Inbox vazia. Tudo processado!' : 'Sem tarefas nesta lista.'}</p></div>`;
+      const ul = results.querySelector('ul.tasks');
+      if (ul) enableDrag(ul, key);
+      return;
+    }
+    const here = tasks.filter((t) => Q.matchesQuery(t, ts) && Q.matchesFilters(t, f));
+    let out = `<h2 class="res-head">${ts.length ? `Em ${esc(def.title)}` : 'Resultado'} <span class="n">${here.length}${ts.length ? '' : ` de ${tasks.length}`}</span></h2>`;
+    out += here.length ? `<ul class="tasks searching">${here.map((t) => taskRow(t, key, ts)).join('')}</ul>`
+      : `<p class="hint res-empty">Nenhuma tarefa ${ts.length ? 'encontrada nesta lista' : 'corresponde aos filtros'}.</p>`;
+    if (ts.length) {
+      // Restantes tarefas (todas as outras listas), ativas primeiro
+      const inList = new Set(tasks.map((t) => t.id));
+      const order = Object.keys(S.STATUS);
+      const others = S.state.tasks.filter((t) => !inList.has(t.id) && Q.matchesQuery(t, ts) && Q.matchesFilters(t, f))
+        .sort((a, b) => order.indexOf(S.effStatus(a)) - order.indexOf(S.effStatus(b)) || (a.execDate || '9999').localeCompare(b.execDate || '9999') || a.createdAt - b.createdAt);
+      out += `<h2 class="res-head">Noutras listas <span class="n">${others.length}</span></h2>`;
+      out += others.length ? `<ul class="tasks searching">${others.map((t) => taskRow(t, '', ts)).join('')}</ul>`
+        : `<p class="hint res-empty">Nenhuma tarefa encontrada noutras listas.</p>`;
+    }
+    results.innerHTML = out;
+  };
+
+  const drawSearch = (focus) => {
+    area.hidden = !st.open;
+    area.innerHTML = st.open ? Q.searchBarHtml(st, def) : '';
+    const tg = container.querySelector('[data-search-toggle]');
+    tg.classList.toggle('on', st.open);
+    tg.setAttribute('aria-expanded', String(st.open));
+    if (!st.open) return;
+    const inp = area.querySelector('input[name=search]');
+    inp.addEventListener('input', () => { st.q = inp.value; drawResults(); });
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); if (inp.value) { inp.value = ''; st.q = ''; drawResults(); } else close(); } });
+    area.querySelector('[data-search-close]').onclick = close;
+    area.querySelector('[data-filters]').onclick = () => { st.showFilters = !st.showFilters; drawSearch(); };
+    const form = area.querySelector('form.filters');
+    if (form) {
+      form.addEventListener('change', (e) => {
+        Q.readFilters(form, st);
+        // o seletor de intervalo e o botão "Limpar" dependem dos valores: redesenha a barra
+        if (e.target.name === 'exec' || !!form.querySelector('[data-clear-filters]') !== !!Q.activeFilterCount(st.f)) drawSearch();
+        else updCount();
+        drawResults();
+      });
+      form.querySelector('[data-clear-filters]')?.addEventListener('click', () => { st.f = {}; drawSearch(); drawResults(); });
+    }
+    if (focus) inp.focus();
+  };
+  const updCount = () => {
+    const n = Q.activeFilterCount(st.f);
+    const b = area.querySelector('[data-filters]');
+    b.querySelector('.fcount')?.remove();
+    if (n) b.insertAdjacentHTML('beforeend', ` <span class="fcount">${n}</span>`);
+  };
+  const close = () => { Object.assign(st, { open: false, showFilters: false, q: '', f: {} }); drawSearch(); drawResults(); container.querySelector('[data-search-toggle]').focus(); };
+  container.querySelector('[data-search-toggle]').onclick = () => {
+    if (st.open) return close();
+    st.open = true;
+    drawSearch(true);
+    drawResults();
+  };
+  drawSearch(false);
+  drawResults();
 
   container.querySelector('.capture')?.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -169,12 +247,11 @@ export function renderList(container, key, opts = {}) {
     if (await confirmSheet(`Apagar de vez ${tasks.length} tarefa(s)?`, 'Esvaziar')) S.emptyTrash();
   });
 
-  const ul = container.querySelector('ul.tasks');
-  if (!ul) return;
-  ul.addEventListener('click', async (e) => {
+  results.addEventListener('click', async (e) => {
     const el = e.target.closest('[data-a]');
     if (!el || e.target.closest('a.m')) return;
     const li = el.closest('li.task');
+    if (!li) return;
     const t = S.getTask(li.dataset.id);
     const a = el.dataset.a;
     if (a === 'toggle') {
@@ -200,10 +277,9 @@ export function renderList(container, key, opts = {}) {
       el.setAttribute('aria-expanded', String(!d.hidden));
     }
   });
-  ul.addEventListener('keydown', (e) => {
+  results.addEventListener('keydown', (e) => {
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.tbody[data-a]')) { e.preventDefault(); e.target.click(); }
   });
-  enableDrag(ul, key);
 }
 
 /** Ordenação manual por arrastar (rato e toque), a partir da pega */

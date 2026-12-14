@@ -63,7 +63,8 @@ function render() {
   const scroll = window.scrollY;
   // Mantém o foco na caixa de captura para se poderem adicionar várias tarefas seguidas
   const ae = document.activeElement;
-  const refocus = ae?.matches?.('.capture input') ? (ae.closest('#sidebar') ? '#sidebar .capture input' : '#view .capture input') : null;
+  const refocus = ae?.matches?.('.capture input') ? (ae.closest('#sidebar') ? '#sidebar .capture input' : '#view .capture input')
+    : ae?.matches?.('.search-bar input') ? '#view .search-bar input' : null;
   if (route.name === 'home') {
     if (homeList) {
       $('#title').textContent = S.STATUS[homeList];
@@ -75,7 +76,12 @@ function render() {
   else if (route.name === 'settings') renderSettings(view);
   if (route.href === render.prevHref) window.scrollTo(0, scroll); else window.scrollTo(0, 0);
   render.prevHref = route.href;
-  if (refocus) document.querySelector(refocus)?.focus();
+  if (refocus) {
+    const el = document.querySelector(refocus);
+    el?.focus();
+    // mantém o cursor onde estava (a caixa é redesenhada)
+    try { if (el && ae.selectionStart != null && el.value === ae.value) el.setSelectionRange(ae.selectionStart, ae.selectionEnd); } catch {}
+  }
 }
 
 // Barra de navegação inferior (telemóvel): vistas sempre visíveis; a Inbox só aparece se tiver tarefas
