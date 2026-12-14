@@ -1,0 +1,7 @@
+# Só os pontos de entrada da API são acessíveis
+<FilesMatch "^(lib|config\.local)\.php$">
+  Require all denied
+</FilesMatch>
+<IfModule mod_headers.c>
+  Header set Cache-Control "no-store"
+</IfModule>

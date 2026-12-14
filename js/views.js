@@ -9,6 +9,7 @@ import { openProcess } from './process.js';
 import { openSheet, confirmSheet } from './ui.js';
 import * as notify from './notify.js';
 import * as geo from './geo.js';
+import { renderAccount } from './auth.js';
 
 const count = (status) => S.state.tasks.filter((t) => S.effStatus(t) === status).length;
 const activeIn = (pred) => S.state.tasks.filter((t) => S.ACTIVE.includes(t.status) && pred(t)).length;
@@ -367,6 +368,7 @@ export function renderSettings(container) {
   const permLabel = { granted: 'Ativas', denied: 'Bloqueadas (altera nas definições do browser)', default: 'Por ativar', unsupported: 'Não suportadas neste browser' }[perm];
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   container.innerHTML = `
+    <section class="group pad" data-account></section>
     <section class="group pad">
       <h2>${icon('bell')} Notificações</h2>
       <p>Estado: <b>${permLabel}</b></p>
@@ -385,7 +387,7 @@ export function renderSettings(container) {
     </section>
     <section class="group pad">
       <h2>${icon('download')} Cópia de segurança</h2>
-      <p class="hint">Os dados ficam guardados apenas neste dispositivo/browser. Exporta regularmente para não os perderes, ou para os passar para outro dispositivo.</p>
+      <p class="hint">Os dados ficam guardados na tua conta. Podes também exportar uma cópia em ficheiro. Importar substitui todos os dados da conta.</p>
       <div class="row-btns">
         <button class="btn" data-export>${icon('download', 'xs')} Exportar (JSON)</button>
         <label class="btn file-btn">${icon('upload', 'xs')} Importar<input type="file" accept="application/json,.json" data-import hidden></label>
@@ -397,6 +399,7 @@ export function renderSettings(container) {
       <button class="btn" data-install hidden>Instalar app</button>
     </section>
     <p class="hint center">GTD · versão 1.0</p>`;
+  renderAccount(container.querySelector('[data-account]'));
   container.querySelector('[data-perm]')?.addEventListener('click', async () => { await notify.requestPermission(); S.emit(); });
   container.querySelector('[data-test]')?.addEventListener('click', () => notify.show('Notificação de teste', { body: 'As notificações estão a funcionar.', tag: 'teste' }));
   container.querySelector('[data-daily]').addEventListener('change', async (e) => {
@@ -424,7 +427,7 @@ export function renderSettings(container) {
   container.querySelector('[data-import]').addEventListener('change', async (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    if (!(await confirmSheet('Importar substitui todos os dados atuais deste dispositivo. Continuar?', 'Importar'))) return;
+    if (!(await confirmSheet('Importar substitui todos os dados atuais da tua conta, em todos os dispositivos. Continuar?', 'Importar'))) return;
     try { await S.importData(JSON.parse(await file.text())); toast('Dados importados'); }
     catch (err) { toast('Erro ao importar: ' + err.message); }
   });
