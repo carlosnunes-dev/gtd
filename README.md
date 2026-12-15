@@ -138,6 +138,35 @@ Para outro caminho, cria `api/config.local.php` com `<?php return ['data_dir' =>
 
 Cópia de segurança dos dados no servidor: basta copiar a pasta de dados.
 
+## Tarefas a partir de emails
+
+Cada email enviado ou reencaminhado para uma caixa própria (ex.: uma conta Gmail só para isto) passa a ser uma tarefa na **Inbox**: o assunto é o título (sem "Fwd:"/"Enc:"), o texto vai para a descrição e os anexos (até 25 MB cada) ficam anexados à tarefa. Logótipos e imagens pequenas das assinaturas são ignorados.
+
+`api/mail-import.php` lê a caixa por IMAP (sem extensões extra do PHP), cria as tarefas na conta do utilizador e move cada email para a pasta/etiqueta **GTD importados** (ou **GTD ignorados**, se o remetente não estiver autorizado). Só corre pela linha de comandos; pela Web dá 404.
+
+1. Na conta Gmail: ativar a verificação em 2 passos e criar uma **palavra-passe de app** (<https://myaccount.google.com/apppasswords>).
+2. No servidor, em `api/config.local.php` (não versionado; dono `root`, grupo `www-data`, `chmod 640`):
+
+   ```php
+   <?php return ['mail' => [
+     'user' => 'conta@gmail.com',
+     'password' => 'xxxx xxxx xxxx xxxx',     // palavra-passe de app
+     'owner' => 'csmnunes',                   // utilizador da app que recebe as tarefas
+     'allowed_from' => ['eu@exemplo.pt'],     // opcional: remetentes aceites
+   ]];
+   ```
+
+3. Testar: `sudo -u www-data php api/mail-import.php --test`
+4. Correr de 5 em 5 minutos, como `www-data` (`/etc/cron.d/gtd-mail`):
+
+   ```
+   */5 * * * * www-data php /var/www/html/site-apensarem/gtd/api/mail-import.php >> /var/log/gtd-mail.log 2>&1
+   ```
+
+   (cria antes o registo: `touch /var/log/gtd-mail.log && chown www-data /var/log/gtd-mail.log`)
+
+As tarefas aparecem na app na sincronização seguinte (ao abrir a app ou a cada minuto).
+
 ## Estrutura
 
 ```
