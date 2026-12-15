@@ -5,6 +5,9 @@ import { renderHome, renderList, renderProjects, renderContexts, renderSettings,
 import { openEditor } from './editor.js';
 import * as notify from './notify.js';
 import * as geo from './geo.js';
+import * as db from './db.js';
+import * as sync from './sync.js';
+import { ensureSession, reauth, syncLabel } from './auth.js';
 
 const $ = (s) => document.querySelector(s);
 const desktop = matchMedia('(min-width: 900px)');
@@ -64,7 +67,8 @@ function render() {
   const scroll = window.scrollY;
   // Mantém o foco na caixa de captura para se poderem adicionar várias tarefas seguidas
   const ae = document.activeElement;
-  const refocus = ae?.matches?.('.capture input') ? (ae.closest('#sidebar') ? '#sidebar .capture input' : '#view .capture input') : null;
+  const refocus = ae?.matches?.('.capture input') ? (ae.closest('#sidebar') ? '#sidebar .capture input' : '#view .capture input')
+    : ae?.matches?.('.search-bar input') ? '#view .search-bar input' : null;
   if (route.name === 'home') {
     if (homeList) {
       $('#title').textContent = S.STATUS[homeList];
@@ -77,7 +81,12 @@ function render() {
   else if (route.name === 'settings') renderSettings(view);
   if (route.href === render.prevHref) window.scrollTo(0, scroll); else window.scrollTo(0, 0);
   render.prevHref = route.href;
-  if (refocus) document.querySelector(refocus)?.focus();
+  if (refocus) {
+    const el = document.querySelector(refocus);
+    el?.focus();
+    // mantém o cursor onde estava (a caixa é redesenhada)
+    try { if (el && ae.selectionStart != null && el.value === ae.value) el.setSelectionRange(ae.selectionStart, ae.selectionEnd); } catch {}
+  }
 }
 
 // Barra de navegação inferior (telemóvel): vistas sempre visíveis; a Inbox só aparece se tiver tarefas
@@ -108,6 +117,9 @@ function newTaskFromRoute() {
 }
 
 async function main() {
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('SW', e));
+  // Sem sessão neste dispositivo: pede utilizador e password antes de abrir a app
+  await ensureSession();
   document.body.insertAdjacentHTML('afterbegin', `
     <div id="layout">
       <aside id="sidebar" aria-label="Secções">
@@ -132,8 +144,17 @@ async function main() {
       !e.target.closest('input, textarea, select, [contenteditable]')) { e.preventDefault(); newTaskFromRoute(); }
   });
 
+  db.setTracking(true);
   await S.init();
   S.subscribe(render);
+  sync.start({
+    onData: async () => { await S.init(); if (!document.querySelector('dialog[open]')) S.emit(); },
+    onAuth: (kind) => reauth(kind),
+    onStatus: (st) => {
+      const el = document.querySelector('[data-sync-status]');
+      if (el) el.textContent = syncLabel(st);
+    },
+  });
   window.addEventListener('hashchange', render);
   desktop.addEventListener('change', render);
   // Atualiza cores (atrasos) quando o dia muda e ao voltar à app
@@ -142,7 +163,6 @@ async function main() {
   render();
 
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('SW', e));
     navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.type === 'navigate') location.hash = e.data.url.split('#')[1] || '/'; });
   }
   notify.start();
