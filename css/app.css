@@ -286,3 +286,18 @@ input.invalid { border-color: var(--red) !important; }
 .status-badge.st-inbox { background: color-mix(in srgb, var(--inbox) 15%, transparent); color: var(--inbox); }
 .weekdays { margin-top: 8px; }
 .weekdays .chip { min-width: 46px; justify-content: center; }
+
+/* ---------- Entrar / alterar password ---------- */
+html.auth-open #layout, html.auth-open #tabbar, html.auth-open #fab { display: none; }
+#auth { min-height: 100vh; display: grid; place-items: center; padding: calc(24px + var(--safe-t)) 18px calc(24px + var(--safe-b)); }
+.auth-card { width: 100%; max-width: 380px; background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 24px 22px; }
+.auth-brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 1.3rem; color: var(--text); margin-bottom: 8px; }
+.auth-brand .ic { color: var(--primary); width: 26px; height: 26px; }
+.auth-card h1 { font-size: 1.25rem; margin: 8px 0 12px; }
+.auth-form { display: flex; flex-direction: column; gap: 12px; }
+.auth-err { color: var(--red); margin: 0; min-height: 1.2em; font-size: .9rem; }
+.auth-progress { color: var(--muted); text-align: center; margin: 24px 0; }
+.users-list { margin-bottom: 16px; }
+.users-list .nav-row { gap: 10px; }
+.users-form { display: flex; flex-direction: column; gap: 12px; }
+.users-form h3 { margin: 0; font-size: 1rem; }

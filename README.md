@@ -2,7 +2,7 @@
 
 Web app (PWA) para gerir tarefas com o método **GTD (Getting Things Done)**. Pensada primeiro para o telemóvel, também funciona bem no desktop. Interface em Português de Portugal.
 
-Não tem servidor nem conta: os dados ficam guardados **no próprio dispositivo** (IndexedDB) e a app funciona offline.
+Cada utilizador entra com a sua conta e as tarefas ficam associadas à conta, em qualquer dispositivo. Os dados também ficam no próprio dispositivo (IndexedDB), por isso a app funciona offline e sincroniza quando há rede.
 
 ## Funcionalidades
 
@@ -117,7 +117,26 @@ O workflow `.github/workflows/deploy.yml` copia a app para o VPS (por `rsync` so
 2. No GitHub: *Settings → Secrets and variables → Actions → New repository secret*, nome `VPS_SSH_KEY`, valor = a chave privada copiada.
 3. Por defeito publica em `/var/www/html/site-apensarem/gtd`. Para outro destino, cria em *Variables* a variável `VPS_PATH` com o caminho completo.
 
-> Os dados ficam só nesse dispositivo/browser. Usa *Exportar* nas Definições para fazer cópias ou passar os dados para outro dispositivo.
+
+## Contas e sincronização (PHP)
+
+A pasta `api/` tem uma pequena API em PHP (≥ 8.1, sem extensões extra) que guarda utilizadores e dados em ficheiros JSON:
+
+- `api/auth.php` — entrar, sair, alterar password (passwords com `password_hash`; sessão por cookie `HttpOnly` válido 1 ano).
+- `api/sync.php` — envia/recebe alterações. Em conflito ganha a alteração mais recente.
+- `api/users.php` — administradores criam utilizadores e repõem passwords (Definições → Conta → Utilizadores).
+
+Na primeira utilização é criado o utilizador **csmnunes** (administrador) com a password `ola`, que tem de ser alterada no primeiro acesso. O primeiro dispositivo onde uma conta vazia entra passa os dados que já lá tinha para essa conta; noutros dispositivos com dados antigos a app pergunta se os junta ou apaga.
+
+A pasta de dados fica **fora do site**, por defeito `/var/lib/gtd`. Tem de existir e pertencer ao utilizador do Apache:
+
+```bash
+mkdir -p /var/lib/gtd && chown www-data:www-data /var/lib/gtd && chmod 700 /var/lib/gtd
+```
+
+Para outro caminho, cria `api/config.local.php` com `<?php return ['data_dir' => '/caminho'];` (ou a variável de ambiente `GTD_DATA_DIR`). Para correr localmente: `GTD_DATA_DIR=/tmp/gtd php -S localhost:8080`.
+
+Cópia de segurança dos dados no servidor: basta copiar a pasta de dados.
 
 ## Estrutura
 
@@ -134,4 +153,7 @@ js/editor.js          criar/editar tarefa
 js/process.js         assistente de processamento GTD
 js/richtext.js        editor de texto rico e caixas de verificação
 js/notify.js, geo.js  notificações por data/hora e por localização
+js/sync.js            sessão e sincronização com o servidor
+js/auth.js            entrar, alterar password, conta e utilizadores
+api/                  API em PHP (utilizadores e dados)
 ```

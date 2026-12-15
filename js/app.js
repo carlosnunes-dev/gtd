@@ -5,6 +5,9 @@ import { renderHome, renderList, renderProjects, renderContexts, renderSettings,
 import { openEditor } from './editor.js';
 import * as notify from './notify.js';
 import * as geo from './geo.js';
+import * as db from './db.js';
+import * as sync from './sync.js';
+import { ensureSession, reauth, syncLabel } from './auth.js';
 
 const $ = (s) => document.querySelector(s);
 const desktop = matchMedia('(min-width: 900px)');
@@ -114,6 +117,9 @@ function newTaskFromRoute() {
 }
 
 async function main() {
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('SW', e));
+  // Sem sessão neste dispositivo: pede utilizador e password antes de abrir a app
+  await ensureSession();
   document.body.insertAdjacentHTML('afterbegin', `
     <div id="layout">
       <aside id="sidebar" aria-label="Secções">
@@ -138,8 +144,17 @@ async function main() {
       !e.target.closest('input, textarea, select, [contenteditable]')) { e.preventDefault(); newTaskFromRoute(); }
   });
 
+  db.setTracking(true);
   await S.init();
   S.subscribe(render);
+  sync.start({
+    onData: async () => { await S.init(); if (!document.querySelector('dialog[open]')) S.emit(); },
+    onAuth: (kind) => reauth(kind),
+    onStatus: (st) => {
+      const el = document.querySelector('[data-sync-status]');
+      if (el) el.textContent = syncLabel(st);
+    },
+  });
   window.addEventListener('hashchange', render);
   desktop.addEventListener('change', render);
   // Atualiza cores (atrasos) quando o dia muda e ao voltar à app
@@ -148,7 +163,6 @@ async function main() {
   render();
 
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('SW', e));
     navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.type === 'navigate') location.hash = e.data.url.split('#')[1] || '/'; });
   }
   notify.start();
