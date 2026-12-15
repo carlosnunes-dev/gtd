@@ -11,7 +11,7 @@ AddType text/javascript .js
   <Files "sw.js">
     Header set Cache-Control "no-cache"
   </Files>
-  <FilesMatch "\.(html|webmanifest)$">
+  <FilesMatch "\.(html|webmanifest|js|css)$">
     Header set Cache-Control "no-cache"
   </FilesMatch>
 </IfModule>

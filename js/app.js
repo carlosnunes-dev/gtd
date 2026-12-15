@@ -117,7 +117,16 @@ function newTaskFromRoute() {
 }
 
 async function main() {
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('SW', e));
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch((e) => console.warn('SW', e));
+    // Nova versão da app ativada: recarrega para não ficar a correr código antigo
+    const hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController) return;
+      if (!document.querySelector('dialog[open]')) location.reload();
+      else document.addEventListener('visibilitychange', () => location.reload(), { once: true });
+    });
+  }
   // Sem sessão neste dispositivo: pede utilizador e password antes de abrir a app
   await ensureSession();
   document.body.insertAdjacentHTML('afterbegin', `
