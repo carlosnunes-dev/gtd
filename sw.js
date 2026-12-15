@@ -1,6 +1,6 @@
 // Service worker: funcionamento offline, cliques em notificações e verificação
 // periódica de lembretes em segundo plano (onde o browser o permitir).
-const CACHE = 'gtd-v8';
+const CACHE = 'gtd-v9';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/db.js', './js/store.js', './js/util.js', './js/icons.js', './js/ui.js',
@@ -25,7 +25,8 @@ self.addEventListener('fetch', (e) => {
   // A API nunca passa pela cache
   if (url.pathname.includes('/api/')) return;
   e.respondWith(
-    fetch(e.request).then((res) => {
+    // no-cache: revalida sempre com o servidor, para não usar ficheiros antigos da cache HTTP
+    (e.request.mode === 'navigate' ? fetch(e.request) : fetch(e.request, { cache: 'no-cache' })).then((res) => {
       if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
       return res;
     }).catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match('./index.html'))),
