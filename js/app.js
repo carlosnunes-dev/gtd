@@ -1,7 +1,7 @@
 // Arranque, navegação e esqueleto da interface
 import * as S from './store.js';
 import { icon } from './icons.js';
-import { renderHome, renderList, renderProjects, renderContexts, renderSettings } from './views.js';
+import { renderHome, renderList, renderProjects, renderContexts, renderSettings, renderArchive } from './views.js';
 import { openEditor } from './editor.js';
 import * as notify from './notify.js';
 import * as geo from './geo.js';
@@ -13,6 +13,7 @@ function parseRoute() {
   const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
   const [a, b] = parts;
   if (!a) return { name: 'home' };
+  if (a === 'arquivo' || (a === 'lista' && b === 'arquivado')) return { name: 'archive', title: 'Arquivo', href: '#/arquivo' };
   if (a === 'lista' && S.STATUS[b]) return { name: 'list', key: `s:${b}`, href: `#/lista/${b}` };
   if (a === 'projeto' && b) return { name: 'list', key: `p:${b}`, href: `#/projeto/${b}`, parent: '#/projetos' };
   if (a === 'contexto' && b) return { name: 'list', key: `c:${b}`, href: `#/contexto/${b}`, parent: '#/contextos' };
@@ -72,6 +73,7 @@ function render() {
   } else if (route.name === 'list') renderList(view, route.key);
   else if (route.name === 'projects') renderProjects(view);
   else if (route.name === 'contexts') renderContexts(view);
+  else if (route.name === 'archive') renderArchive(view);
   else if (route.name === 'settings') renderSettings(view);
   if (route.href === render.prevHref) window.scrollTo(0, scroll); else window.scrollTo(0, 0);
   render.prevHref = route.href;
@@ -87,7 +89,6 @@ function renderTabbar(route) {
     { href: '#/lista/agora', icon: 'bolt', label: 'Agora', on: h === '#/lista/agora' },
     { href: '#/lista/depois', icon: 'clock', label: 'Depois', on: h === '#/lista/depois' },
     { href: '#/projetos', icon: 'folder', label: 'Projetos', on: h.startsWith('#/projet') },
-    { href: '#/contextos', icon: 'at', label: 'Contextos', on: h.startsWith('#/context') },
   ].filter(Boolean);
   tabs.push({ href: '#/', icon: 'more', label: 'Mais', on: !tabs.some((t) => t.on) && h !== '#/definicoes' });
   $('#tabbar').innerHTML = tabs.map((t) => `<a href="${t.href}" class="${t.on ? 'on' : ''}"${t.on ? ' aria-current="page"' : ''}>` +
@@ -149,5 +150,4 @@ async function main() {
   if (navigator.storage?.persist) navigator.storage.persist();
 }
 
-window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.deferredInstall = e; });
 main();

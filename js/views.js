@@ -21,20 +21,20 @@ export function sections() {
     { href: '#/lista/agora', icon: 'bolt', label: 'Agora', n: count('agora'), cls: 'agora' },
     { href: '#/lista/depois', icon: 'clock', label: 'Depois', n: count('depois'), cls: 'depois' },
   ].filter((s) => s.n > 0);
-  const projects = S.state.projects
+  const projects = S.activeProjects()
     .map((p) => ({ href: `#/projeto/${p.id}`, icon: 'folder', label: p.name, n: activeIn((t) => t.projectId === p.id) }))
     .filter((p) => p.n > 0)
     .sort((a, b) => a.label.localeCompare(b.label, 'pt'));
   const ctxActive = S.state.contexts.filter((c) => activeIn((t) => t.contextIds.includes(c.id)) > 0).length;
   const others = [
-    { href: '#/contextos', icon: 'at', label: 'Contextos', n: ctxActive },
+    { href: '#/contextos', icon: 'at', label: 'Contextos', n: ctxActive, always: true },
     { href: '#/espera', icon: 'user', label: 'Em espera', n: activeIn((t) => !!t.waitingFor) },
     { href: '#/agenda', icon: 'calendar', label: 'Agenda', n: activeIn((t) => !!t.execDate) },
     { href: '#/lista/incubado', icon: 'cloud', label: 'Incubado', n: count('incubado') },
-    { href: '#/lista/arquivado', icon: 'archive', label: 'Arquivado', n: count('arquivado') },
     { href: '#/lista/concluido', icon: 'checkCircle', label: 'Concluídas', n: count('concluido') },
+    { href: '#/arquivo', icon: 'archive', label: 'Arquivo', n: count('arquivado') + S.state.projects.filter((p) => p.archived).length },
     { href: '#/lista/lixo', icon: 'trash', label: 'Lixo', n: count('lixo') },
-  ].filter((s) => s.n > 0);
+  ].filter((s) => s.n > 0 || s.always);
   return { main, projects, others };
 }
 
@@ -44,8 +44,8 @@ function urgentCount(status) {
 
 export function renderHome(container, current = '') {
   const { main, projects, others } = sections();
-  const row = (s) => `<a class="nav-row ${current === s.href ? 'active' : ''}" href="${s.href}">${icon(s.icon)}<span class="lbl">${esc(s.label)}</span><span class="n">${s.n}</span></a>`;
-  const empty = !main.length && !projects.length && !others.length;
+  const row = (s) => `<a class="nav-row ${current === s.href ? 'active' : ''}" href="${s.href}">${icon(s.icon)}<span class="lbl">${esc(s.label)}</span><span class="n">${s.n || ''}</span></a>`;
+  const empty = !main.length && !projects.length && !others.some((s) => s.n > 0);
   container.innerHTML = `
     <form class="capture" autocomplete="off">
       <input name="q" placeholder="O que tens em mente? (vai para a Inbox)" aria-label="Capturar para a Inbox" maxlength="300">
@@ -85,7 +85,7 @@ function taskRow(t, listKey) {
     t.recurrence ? `<span title="Recorrente">${icon('repeat', 'xs')}</span>` : '',
     t.notifyOnLocation ? `<span title="Lembrete por localização">${icon('pin', 'xs')}</span>` : '',
   ].join('');
-  const done = t.status === 'concluido', trash = t.status === 'lixo';
+  const done = t.status === 'concluido', trash = t.status === 'lixo', archived = t.status === 'arquivado';
   const urgLabel = { overdue: 'Fora do prazo', due: 'Prazo a terminar', late: 'Data de execução passada' }[u];
   const expandable = desc || t.attachments?.length;
   const inbox = t.status === 'inbox';
@@ -100,6 +100,7 @@ function taskRow(t, listKey) {
     </div>
     <div class="tactions">
       ${t.status === 'inbox' ? `<button class="icon-btn accent" data-a="process" title="Processar" aria-label="Processar">${icon('process')}</button>` : ''}
+      ${archived ? `<button class="icon-btn" data-a="unarchive" title="Tirar do arquivo" aria-label="Tirar do arquivo">${icon('restore')}</button>` : trash ? '' : `<button class="icon-btn" data-a="archive" title="Arquivar" aria-label="Arquivar">${icon('archive')}</button>`}
       ${trash ? `<button class="icon-btn" data-a="restore" title="Restaurar" aria-label="Restaurar">${icon('restore')}</button>` : `<button class="icon-btn" data-a="edit" title="Editar" aria-label="Editar">${icon('pencil')}</button>`}
       <button class="icon-btn" data-a="delete" title="${trash ? 'Apagar de vez' : 'Apagar'}" aria-label="${trash ? 'Apagar de vez' : 'Apagar'}">${icon('trash')}</button>
       <span class="grip" data-grip title="Arrastar para ordenar" aria-hidden="true">${icon('grip')}</span>
@@ -131,7 +132,7 @@ export function renderList(container, key, opts = {}) {
   if (def.status && !['concluido', 'lixo'].includes(def.status)) defaults.status = def.status;
   if (def.project) { defaults.projectId = def.project.id; defaults.status = 'agora'; }
   if (def.context) { defaults.contextIds = [def.context.id]; defaults.status = 'agora'; }
-  const canAdd = !['concluido', 'lixo'].includes(def.status);
+  const canAdd = !['concluido', 'lixo', 'arquivado'].includes(def.status);
   const dateLabel = def.status === 'concluido' ? 'Data de conclusão' : def.status === 'lixo' ? 'Data de eliminação' : 'Data de execução';
 
   container.innerHTML = `
@@ -149,7 +150,7 @@ export function renderList(container, key, opts = {}) {
     </div>
     ${canAdd ? `<form class="capture small" autocomplete="off"><input name="q" placeholder="Adicionar a ${esc(def.title)}…" maxlength="300" aria-label="Adicionar tarefa a ${esc(def.title)}"><button class="icon-btn" aria-label="Adicionar">${icon('plus')}</button></form>` : ''}
     ${tasks.length ? `<ul class="tasks ${mode === 'manual' ? 'manual' : ''}">${tasks.map((t) => taskRow(t, key)).join('')}</ul>`
-      : `<div class="empty">${icon('checkCircle')}<p>${def.status === 'inbox' ? 'Inbox vazia. Tudo processado!' : 'Sem tarefas nesta lista.'}</p></div>`}`;
+      : `<div class="empty">${icon(def.status === 'arquivado' ? 'archive' : 'checkCircle')}<p>${def.status === 'inbox' ? 'Inbox vazia. Tudo processado!' : def.status === 'arquivado' ? 'Não há tarefas arquivadas.' : 'Sem tarefas nesta lista.'}</p></div>`}`;
 
   container.querySelector('.capture')?.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -186,6 +187,10 @@ export function renderList(container, key, opts = {}) {
     } else if (a === 'edit') openEditor(t);
     else if (a === 'process') openProcess(t);
     else if (a === 'restore') { await S.restore(t); toast('Tarefa restaurada'); }
+    else if (a === 'archive') {
+      await S.archiveTask(t);
+      toast('Arquivada', { label: 'Desfazer', run: () => S.restore(t) });
+    } else if (a === 'unarchive') { await S.restore(t); toast(`Tirada do arquivo (${S.STATUS[t.status]})`); }
     else if (a === 'delete') {
       if (t.status === 'lixo') {
         if (await confirmSheet('Apagar esta tarefa de vez?', 'Apagar')) S.deleteForever(t);
@@ -244,12 +249,12 @@ function enableDrag(ul, key) {
 
 // ---------------- Projetos ----------------
 export function renderProjects(container) {
-  const list = S.state.projects.slice().sort((a, b) => a.name.localeCompare(b.name, 'pt'));
+  const list = S.activeProjects().sort((a, b) => a.name.localeCompare(b.name, 'pt'));
   container.innerHTML = `
     <form class="capture small" autocomplete="off"><input name="q" placeholder="Novo projeto…" maxlength="120" aria-label="Novo projeto"><button class="icon-btn" aria-label="Criar projeto">${icon('plus')}</button></form>
     ${list.length ? `<div class="group">${list.map((p) => {
       const n = activeIn((t) => t.projectId === p.id);
-      return `<div class="nav-row">${icon('folder')}<a class="lbl" href="#/projeto/${p.id}">${esc(p.name)}</a>${n ? '' : '<small class="hint">sem ações ativas</small>'}<span class="n">${n}</span><button class="icon-btn" data-edit="${p.id}" aria-label="Editar projeto ${esc(p.name)}">${icon('pencil')}</button></div>`;
+      return `<div class="nav-row">${icon('folder')}<a class="lbl" href="#/projeto/${p.id}">${esc(p.name)}</a>${n ? '' : '<small class="hint">sem ações ativas</small>'}<span class="n">${n}</span><button class="icon-btn" data-archive="${p.id}" title="Arquivar projeto" aria-label="Arquivar projeto ${esc(p.name)}">${icon('archive')}</button><button class="icon-btn" data-edit="${p.id}" aria-label="Editar projeto ${esc(p.name)}">${icon('pencil')}</button></div>`;
     }).join('')}</div>` : `<div class="empty">${icon('folder')}<p>Ainda não há projetos. Um projeto é qualquer resultado que exige mais do que uma ação.</p></div>`}`;
   container.querySelector('form').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -259,11 +264,19 @@ export function renderProjects(container) {
     S.emit();
   });
   container.querySelectorAll('[data-edit]').forEach((b) => (b.onclick = () => editProject(S.getProject(b.dataset.edit))));
+  container.querySelectorAll('[data-archive]').forEach((b) => (b.onclick = () => archiveProject(S.getProject(b.dataset.archive))));
+}
+
+async function archiveProject(p) {
+  await S.archiveProject(p);
+  if (location.hash.includes(p.id)) location.hash = '#/projetos';
+  toast('Projeto arquivado', { label: 'Desfazer', run: () => S.unarchiveProject(p) });
 }
 
 function editProject(p) {
   const f = html(`<form class="task-form"><label class="field"><span>Nome</span><input name="name" required maxlength="120" value="${esc(p.name)}"></label>
-    <div class="form-actions"><button type="button" class="btn ghost danger-text" data-del>${icon('trash')} Apagar projeto</button><span class="spacer"></span><button class="btn primary">Guardar</button></div></form>`);
+    <div class="form-actions"><button type="button" class="btn ghost danger-text" data-del>${icon('trash')} Apagar projeto</button>
+    <button type="button" class="btn ghost" data-arch>${icon(p.archived ? 'restore' : 'archive')} ${p.archived ? 'Tirar do arquivo' : 'Arquivar'}</button><span class="spacer"></span><button class="btn primary">Guardar</button></div></form>`);
   const s = openSheet({ title: 'Projeto', content: f });
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -273,6 +286,10 @@ function editProject(p) {
     await S.saveProject(p);
     s.close();
   });
+  f.querySelector('[data-arch]').onclick = async () => {
+    s.close();
+    if (p.archived) { await S.unarchiveProject(p); toast('Projeto tirado do arquivo'); } else await archiveProject(p);
+  };
   f.querySelector('[data-del]').onclick = async () => {
     s.close();
     if (await confirmSheet(`Apagar o projeto "${p.name}"? As tarefas mantêm-se, mas deixam de estar associadas.`, 'Apagar')) {
@@ -280,6 +297,23 @@ function editProject(p) {
       if (location.hash.includes(p.id)) location.hash = '#/projetos';
     }
   };
+}
+
+// ---------------- Arquivo ----------------
+export function renderArchive(container) {
+  const projs = S.state.projects.filter((p) => p.archived).sort((a, b) => (b.archivedAt || 0) - (a.archivedAt || 0));
+  container.innerHTML = `
+    ${projs.length ? `<section class="group"><h2>Projetos arquivados</h2>${projs.map((p) => {
+      const n = S.state.tasks.filter((t) => t.projectId === p.id && t.status === 'arquivado').length;
+      return `<div class="nav-row">${icon('folder')}<span class="lbl">${esc(p.name)}</span>${n ? `<small class="hint">${n} tarefa${n > 1 ? 's' : ''}</small>` : ''}<button class="icon-btn" data-unarch="${p.id}" title="Tirar do arquivo" aria-label="Tirar do arquivo o projeto ${esc(p.name)}">${icon('restore')}</button><button class="icon-btn" data-edit="${p.id}" aria-label="Editar projeto ${esc(p.name)}">${icon('pencil')}</button></div>`;
+    }).join('')}</section>` : ''}
+    <section class="group"><h2>Tarefas arquivadas</h2><div class="arch-tasks"></div></section>`;
+  renderList(container.querySelector('.arch-tasks'), 's:arquivado');
+  container.querySelectorAll('[data-unarch]').forEach((b) => (b.onclick = async () => {
+    await S.unarchiveProject(S.getProject(b.dataset.unarch));
+    toast('Projeto tirado do arquivo');
+  }));
+  container.querySelectorAll('[data-edit]').forEach((b) => (b.onclick = () => editProject(S.getProject(b.dataset.edit))));
 }
 
 // ---------------- Contextos ----------------
@@ -365,7 +399,6 @@ export function editContext(c) {
 export function renderSettings(container) {
   const perm = notify.permission();
   const permLabel = { granted: 'Ativas', denied: 'Bloqueadas (altera nas definições do browser)', default: 'Por ativar', unsupported: 'Não suportadas neste browser' }[perm];
-  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   container.innerHTML = `
     <section class="group pad">
       <h2>${icon('bell')} Notificações</h2>
@@ -390,11 +423,6 @@ export function renderSettings(container) {
         <button class="btn" data-export>${icon('download', 'xs')} Exportar (JSON)</button>
         <label class="btn file-btn">${icon('upload', 'xs')} Importar<input type="file" accept="application/json,.json" data-import hidden></label>
       </div>
-    </section>
-    <section class="group pad">
-      <h2>Instalar no telemóvel</h2>
-      ${standalone ? '<p>A app já está instalada. ✓</p>' : `<p class="hint"><b>Android (Chrome):</b> menu ⋮ → "Instalar aplicação" / "Adicionar ao ecrã principal".<br><b>iPhone (Safari):</b> botão Partilhar → "Adicionar ao ecrã principal". No iOS as notificações só funcionam com a app instalada (iOS 16.4+).</p>`}
-      <button class="btn" data-install hidden>Instalar app</button>
     </section>
     <p class="hint center">GTD · versão 1.0</p>`;
   container.querySelector('[data-perm]')?.addEventListener('click', async () => { await notify.requestPermission(); S.emit(); });
@@ -428,9 +456,4 @@ export function renderSettings(container) {
     try { await S.importData(JSON.parse(await file.text())); toast('Dados importados'); }
     catch (err) { toast('Erro ao importar: ' + err.message); }
   });
-  const ib = container.querySelector('[data-install]');
-  if (window.deferredInstall && ib) {
-    ib.hidden = false;
-    ib.onclick = async () => { window.deferredInstall.prompt(); await window.deferredInstall.userChoice; window.deferredInstall = null; ib.hidden = true; };
-  }
 }

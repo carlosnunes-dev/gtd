@@ -131,11 +131,14 @@ export async function setStatus(task, status) {
 
 /** Restaura uma tarefa (de concluídas ou do lixo) para o estado anterior */
 export async function restore(task) {
-  const back = task.prevStatus && !['concluido', 'lixo'].includes(task.prevStatus) ? task.prevStatus : 'inbox';
+  // Do arquivo, uma tarefa concluída volta a Concluídas; nos outros casos regressa a um estado por fazer
+  const blocked = task.status === 'arquivado' ? ['lixo', 'arquivado'] : ['concluido', 'lixo'];
+  const back = task.prevStatus && !blocked.includes(task.prevStatus) ? task.prevStatus : 'inbox';
   task.prevStatus = task.status;
   task.status = back;
   task.completedAt = null;
   task.trashedAt = null;
+  delete task.archivedWithProject;
   await saveTask(task);
 }
 
@@ -200,8 +203,45 @@ export async function saveProject(p, notify = true) {
 }
 export async function createProject(name) {
   const existing = state.projects.find((p) => p.name.toLowerCase() === name.trim().toLowerCase());
+  // Criar um projeto com o nome de um arquivado volta a ativá-lo
+  if (existing?.archived) await unarchiveProject(existing);
   return existing || saveProject({ id: uid(), name: name.trim(), createdAt: Date.now() }, false);
 }
+/** Projetos ativos (não arquivados) */
+export const activeProjects = () => state.projects.filter((p) => !p.archived);
+
+/** Arquiva uma tarefa (fica na secção Arquivo) */
+export const archiveTask = (task) => setStatus(task, 'arquivado');
+
+/** Arquiva um projeto e as suas tarefas por fazer */
+export async function archiveProject(p) {
+  for (const t of state.tasks.filter((t) => t.projectId === p.id && ACTIVE.includes(t.status))) {
+    t.prevStatus = t.status;
+    t.status = 'arquivado';
+    t.archivedWithProject = p.id;
+    await saveTask(t, false);
+  }
+  p.archived = true;
+  p.archivedAt = Date.now();
+  await saveProject(p);
+}
+
+/** Restaura um projeto arquivado e as tarefas que foram arquivadas com ele */
+export async function unarchiveProject(p) {
+  for (const t of state.tasks.filter((t) => t.archivedWithProject === p.id)) {
+    if (t.status === 'arquivado') {
+      const back = ACTIVE.includes(t.prevStatus) ? t.prevStatus : 'agora';
+      t.prevStatus = t.status;
+      t.status = back;
+    }
+    delete t.archivedWithProject;
+    await saveTask(t, false);
+  }
+  p.archived = false;
+  p.archivedAt = null;
+  await saveProject(p);
+}
+
 export async function deleteProject(p) {
   for (const t of state.tasks.filter((t) => t.projectId === p.id)) { t.projectId = null; await saveTask(t, false); }
   state.projects = state.projects.filter((x) => x.id !== p.id);
