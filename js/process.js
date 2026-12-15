@@ -43,7 +43,7 @@ export function openProcess(task) {
   ]);
 
   const chooseProject = () => {
-    const opts = S.state.projects.map((p) => `<option value="${p.id}" ${p.id === task.projectId ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+    const opts = S.activeProjects().sort((a, b) => a.name.localeCompare(b.name, 'pt')).map((p) => `<option value="${p.id}" ${p.id === task.projectId ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
     step('Que projeto?', 'Escolhe um projeto existente ou cria um novo.', [
       { label: 'Continuar', icon: 'chevron', cls: 'primary', run: async () => {
         const sel = box.querySelector('select').value;
