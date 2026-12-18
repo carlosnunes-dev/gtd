@@ -164,6 +164,11 @@ async function main() {
       if (el) el.textContent = syncLabel(st);
     },
   });
+  // Ao abrir a app: Inbox se tiver tarefas, senão Agora, senão o ecrã Mais
+  if (!location.hash.replace(/^#\/?/, '')) {
+    const start = ['inbox', 'agora'].find((s) => S.tasksFor(`s:${s}`).length);
+    if (start) history.replaceState(null, '', `#/lista/${start}`);
+  }
   window.addEventListener('hashchange', render);
   desktop.addEventListener('change', render);
   // Atualiza cores (atrasos) quando o dia muda e ao voltar à app
