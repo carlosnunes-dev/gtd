@@ -153,6 +153,9 @@ export async function markAllLocal() {
 export async function wipeLocal() {
   db.setTracking(false);
   for (const s of db.STORES) await db.clear(s, false);
+  // As definições são do dispositivo (localização, resumo diário): mantêm-se
+  const settings = await db.get('meta', 'settings');
   await db.clear('meta', false);
+  if (settings !== undefined) await db.put('meta', settings, 'settings');
   await db.resetPending();
 }

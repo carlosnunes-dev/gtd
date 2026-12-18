@@ -142,6 +142,12 @@ function fillDetails(li, t) {
   });
 }
 
+/** Há tarefas ativas com contextos com localização, mas a localização está desligada neste dispositivo */
+function geoHint(tasks) {
+  if (S.state.meta.settings.geo || !geo.supported()) return false;
+  return tasks.some((t) => S.ACTIVE.includes(t.status) && t.contextIds.some((id) => S.getContext(id)?.location));
+}
+
 // ---------------- Lista ----------------
 export function renderList(container, key, opts = {}) {
   const def = S.listDef(key);
@@ -173,7 +179,17 @@ export function renderList(container, key, opts = {}) {
     </div>
     <div class="search-area" ${st.open ? '' : 'hidden'}></div>
     ${canAdd ? `<form class="capture small" autocomplete="off"><input name="q" placeholder="Adicionar a ${esc(def.title)}…" maxlength="300" aria-label="Adicionar tarefa a ${esc(def.title)}"><button class="icon-btn" aria-label="Adicionar">${icon('plus')}</button></form>` : ''}
+    ${geoHint(tasks) ? `<p class="geo-hint">${icon('pin', 'xs')} <span>A localização está desligada neste dispositivo, por isso as tarefas de contextos noutro sítio não vão para o fim.</span> <button type="button" class="link-btn" data-geo-on>Ligar</button></p>` : ''}
     <div class="results"></div>`;
+  container.querySelector('[data-geo-on]')?.addEventListener('click', async () => {
+    try {
+      await geo.getCurrentPosition();
+      S.state.meta.settings.geo = true;
+      await S.saveMeta('settings');
+      geo.start();
+      toast('Localização ligada');
+    } catch (err) { toast(err.message); }
+  });
 
   const area = container.querySelector('.search-area');
   const results = container.querySelector('.results');

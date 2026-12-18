@@ -280,6 +280,9 @@ input.invalid { border-color: var(--red) !important; }
 @media (min-width: 900px) { #toast { bottom: 32px; } }
 
 /* Data de execução com o estado ao lado */
+.geo-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: -4px 4px 12px; font-size: .85rem; color: var(--muted); }
+.geo-hint .link-btn { padding: 0; font-weight: 600; }
+.add-date { align-self: flex-start; }
 .date-status { display: flex; align-items: center; gap: 8px; }
 .date-status input { flex: 1; min-width: 0; }
 .status-badge { flex: none; padding: 4px 10px; border-radius: 999px; font-size: .82rem; font-weight: 700; background: var(--surface-2); color: var(--muted); }
