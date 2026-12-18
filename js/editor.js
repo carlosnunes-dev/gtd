@@ -24,7 +24,9 @@ export function openEditor(task = null, defaults = {}) {
     <div class="grid2">
       <label class="field"><span>${icon('calendar')} Dia de execução</span>
         <div class="date-status"><input type="date" name="execDate" value="${t.execDate}"><span class="status-badge" aria-live="polite"></span></div></label>
-      <label class="field"><span>${icon('flag')} Prazo</span><input type="date" name="deadline" value="${t.deadline}"></label>
+      <div class="field"><span>${icon('flag')} Prazo</span>
+        <button type="button" class="btn small ghost add-date" data-act="adddeadline" ${t.deadline ? 'hidden' : ''}>${icon('plus', 'xs')} Definir prazo</button>
+        <div class="date-status" data-deadline ${t.deadline ? '' : 'hidden'}><input type="date" name="deadline" value="${t.deadline}" aria-label="Prazo"><button type="button" class="icon-btn" data-act="cleardeadline" aria-label="Sem prazo" title="Sem prazo">${icon('x')}</button></div></div>
     </div>
     <div class="field"><span>Descrição</span><div class="rte-slot"></div></div>
     <div class="grid2">
@@ -192,6 +194,13 @@ export function openEditor(task = null, defaults = {}) {
     if (act === 'cancel') sheet.close();
     if (act === 'addctx') addCtx();
     if (act === 'clearnotify') fe.notifyAt.value = '';
+    if (act === 'adddeadline' || act === 'cleardeadline') {
+      const on = act === 'adddeadline';
+      fe.deadline.value = '';
+      form.querySelector('[data-deadline]').hidden = !on;
+      form.querySelector('[data-act="adddeadline"]').hidden = on;
+      if (on) { fe.deadline.focus(); try { fe.deadline.showPicker(); } catch { /* sem showPicker */ } }
+    }
     if (act === 'delete') {
       const orig = S.getTask(t.id);
       if (orig.status === 'lixo') {

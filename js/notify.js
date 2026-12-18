@@ -2,7 +2,7 @@
 // Nota: sem servidor de push, o browser só garante disparar notificações enquanto a app
 // está aberta (ou em segundo plano recente). Ver README para detalhes.
 import { state, saveTask, ACTIVE, getContext, tasksFor } from './store.js';
-import { nowLocalStr, todayStr } from './util.js';
+import { nowLocalStr, todayStr, toast } from './util.js';
 import * as db from './db.js';
 
 export const DAILY_TIME = '08:00';
@@ -13,8 +13,23 @@ export const permission = () => (supported() ? Notification.permission : 'unsupp
 export async function requestPermission() {
   if (!supported()) return 'unsupported';
   if (Notification.permission === 'default') await Notification.requestPermission();
-  if (Notification.permission === 'granted') await registerPeriodicSync();
+  if (Notification.permission === 'granted') { localStorage.setItem(WANTED, '1'); await registerPeriodicSync(); }
   return Notification.permission;
+}
+
+// Lembra-se de que as notificações já estiveram ativas neste dispositivo: se o browser
+// retirar a permissão (ex.: o Chrome faz isso sozinho a sites pouco usados), avisa e
+// oferece reativar com um toque (pedir a permissão exige um gesto do utilizador).
+const WANTED = 'gtd-notif-wanted';
+function checkRevoked() {
+  if (!supported() || Notification.permission === 'granted') return;
+  if (!localStorage.getItem(WANTED)) return;
+  if (Notification.permission === 'denied') {
+    toast('O browser bloqueou as notificações desta app. Volta a permiti-las nas definições do site.');
+    localStorage.removeItem(WANTED);
+    return;
+  }
+  toast('As notificações foram desligadas pelo browser', { label: 'Reativar', run: () => requestPermission() });
 }
 
 export async function show(title, options = {}) {
@@ -74,5 +89,6 @@ export function start() {
   tick();
   timer = setInterval(tick, 20000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
-  if (permission() === 'granted') registerPeriodicSync();
+  if (permission() === 'granted') { localStorage.setItem(WANTED, '1'); registerPeriodicSync(); }
+  else setTimeout(checkRevoked, 1500);
 }

@@ -22,6 +22,7 @@ export function openProcess(task) {
       <div class="proc-options">${options.map((o, i) => `<button type="button" class="btn proc-opt ${o.cls || ''}" data-i="${i}">${o.icon ? icon(o.icon) : ''}<span><b>${o.label}</b>${o.sub ? `<small>${o.sub}</small>` : ''}</span></button>`).join('')}</div>
       <button type="button" class="link-btn" data-full>Abrir edição completa</button>`;
     box.querySelectorAll('[data-i]').forEach((b) => (b.onclick = () => options[b.dataset.i].run()));
+    box.querySelectorAll('[data-clear-date]').forEach((b) => (b.onclick = (e) => { e.preventDefault(); b.previousElementSibling.value = ''; }));
     box.querySelector('[data-full]').onclick = () => { sheet.close(); openEditor(S.getTask(task.id)); };
     box.querySelector('input')?.focus();
   };
@@ -89,7 +90,7 @@ export function openProcess(task) {
       await S.setStatus(task, st);
       finish(`Movida para ${S.STATUS[st]}`);
     } },
-  ], `<div class="grid2"><label class="field"><span>Dia de execução</span><input type="date" value="${task.execDate || addInterval(todayStr(), 'diaria', 1)}"></label><label class="field"><span>Prazo</span><input type="date" value="${task.deadline}"></label></div>`);
+  ], `<div class="grid2"><label class="field"><span>Dia de execução</span><input type="date" value="${task.execDate || addInterval(todayStr(), 'diaria', 1)}"></label><label class="field"><span>Prazo (opcional)</span><div class="date-status"><input type="date" value="${task.deadline}"><button type="button" class="icon-btn" data-clear-date aria-label="Sem prazo" title="Sem prazo">${icon('x')}</button></div></label></div>`);
 
   const schedule = () => step('Quando?', 'Define o dia de execução e, se quiseres, a hora da notificação.', [
     { label: 'Agendar', icon: 'calendar', cls: 'primary', run: async () => {
