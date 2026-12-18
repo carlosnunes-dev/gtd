@@ -169,6 +169,33 @@ export async function complete(task) {
   await saveTask(task);
 }
 
+/**
+ * Adia a execução de uma tarefa n dias, sem mexer no prazo.
+ * Conta a partir de hoje se o dia de execução já chegou (ou não existe); senão, a partir desse dia.
+ * Uma notificação marcada para antes do novo dia avança o mesmo número de dias.
+ * Devolve uma função que desfaz o adiamento.
+ */
+export const canPostpone = (t) => ['agora', 'depois', 'incubado'].includes(t.status);
+/** Novo dia de execução ao adiar n dias */
+export function postponeTarget(task, days) {
+  const today = todayStr();
+  return addInterval(task.execDate && task.execDate > today ? task.execDate : today, 'diaria', days);
+}
+export async function postpone(task, days) {
+  const before = { execDate: task.execDate, status: task.status, notifyAt: task.notifyAt, notifiedFor: task.notifiedFor };
+  const today = todayStr();
+  const newExec = postponeTarget(task, days);
+  const shift = daysBetween(task.execDate || today, newExec);
+  task.execDate = newExec;
+  task.status = statusForDate(newExec);
+  if (task.notifyAt && task.notifyAt.slice(0, 10) < newExec) {
+    task.notifyAt = addInterval(task.notifyAt, 'diaria', shift);
+    task.notifiedFor = '';
+  }
+  await saveTask(task);
+  return async () => { Object.assign(task, before); await saveTask(task); };
+}
+
 export async function deleteForever(task) {
   for (const a of task.attachments || []) {
     // Uma cópia concluída de tarefa recorrente pode partilhar ficheiros: só apaga se ninguém os usar

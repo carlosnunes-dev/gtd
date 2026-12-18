@@ -15,6 +15,7 @@ Cada utilizador entra com a sua conta e as tarefas ficam associadas à conta, em
 - Estados: Inbox, Agora, Depois, Incubado, Arquivado, Concluídas e Lixo.
 - Ecrã inicial com Inbox, Agora, Depois, Projetos e Outras (Contextos, Em espera, Agenda, Incubado, Arquivo, Concluídas, Lixo). **Cada secção só aparece se tiver tarefas** (Contextos aparece sempre).
 - Arquivo: cada tarefa tem um botão para arquivar e cada projeto também pode ser arquivado (com as suas tarefas por fazer). A secção Arquivo mostra os projetos e as tarefas arquivados e permite tirá-los do arquivo.
+- Adiar: as tarefas em Agora, Depois e Incubado têm um botão (despertador) para adiar o dia de execução 1, 2 ou 3 dias ou 1 semana, sem mudar o prazo. Conta a partir de hoje (ou do dia de execução, se for futuro); uma notificação marcada para antes do novo dia avança o mesmo. Pode ser desfeito no aviso.
 - Cada tarefa tem nome e, opcionalmente: descrição em texto rico (negrito, itálico, títulos, listas, ligações e **caixas de verificação clicáveis**), anexos, dia de execução, prazo, momento da notificação, contextos (vários), projeto, pessoa a quem foi delegada e recorrência (diária/semanal/mensal/anual, a cada N).
 - Na edição escolhe-se um projeto/contexto existente ou cria-se um novo. Contextos iniciais: `@casa` e `@trabalho`. Cada contexto pode ter uma localização (ponto + raio).
 - Nas listas: concluir (círculo), editar (lápis), apagar (lixo), processar (funil, só na Inbox).

@@ -103,12 +103,29 @@ function taskRow(t, listKey, ts = []) {
     </div>
     <div class="tactions">
       ${t.status === 'inbox' ? `<button class="icon-btn accent" data-a="process" title="Processar" aria-label="Processar">${icon('process')}</button>` : ''}
+      ${S.canPostpone(t) ? `<button class="icon-btn" data-a="postpone" title="Adiar" aria-label="Adiar">${icon('snooze')}</button>` : ''}
       ${archived ? `<button class="icon-btn" data-a="unarchive" title="Tirar do arquivo" aria-label="Tirar do arquivo">${icon('restore')}</button>` : trash ? '' : `<button class="icon-btn" data-a="archive" title="Arquivar" aria-label="Arquivar">${icon('archive')}</button>`}
       ${trash ? `<button class="icon-btn" data-a="restore" title="Restaurar" aria-label="Restaurar">${icon('restore')}</button>` : `<button class="icon-btn" data-a="edit" title="Editar" aria-label="Editar">${icon('pencil')}</button>`}
       <button class="icon-btn" data-a="delete" title="${trash ? 'Apagar de vez' : 'Apagar'}" aria-label="${trash ? 'Apagar de vez' : 'Apagar'}">${icon('trash')}</button>
       <span class="grip" data-grip title="Arrastar para ordenar" aria-hidden="true">${icon('grip')}</span>
     </div>
   </li>`;
+}
+
+/** Folha com as opções de adiamento rápido (o prazo não muda) */
+export function openPostpone(t) {
+  const opts = [[1, '1 dia'], [2, '2 dias'], [3, '3 dias'], [7, '1 semana']];
+  const c = document.createElement('div');
+  c.innerHTML = `<p class="hint">Adiar o dia de execução${t.deadline ? ' (o prazo mantém-se)' : ''}.</p>
+    <div class="postpone-opts">${opts.map(([n, l]) => `<button type="button" class="btn" data-days="${n}">${l}<small>${fmtDate(S.postponeTarget(t, n))}</small></button>`).join('')}</div>`;
+  const s = openSheet({ title: 'Adiar', content: c });
+  c.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-days]');
+    if (!b) return;
+    s.close();
+    const undo = await S.postpone(t, Number(b.dataset.days));
+    toast(`Adiada para ${fmtDate(t.execDate)}`, { label: 'Desfazer', run: undo });
+  });
 }
 
 function fillDetails(li, t) {
@@ -264,6 +281,7 @@ export function renderList(container, key, opts = {}) {
       toast(t.recurrence ? 'Concluída — próxima ocorrência agendada' : 'Concluída', t.recurrence ? null : { label: 'Desfazer', run: () => S.restore(t) });
     } else if (a === 'edit') openEditor(t);
     else if (a === 'process') openProcess(t);
+    else if (a === 'postpone') openPostpone(t);
     else if (a === 'restore') { await S.restore(t); toast('Tarefa restaurada'); }
     else if (a === 'archive') {
       await S.archiveTask(t);
