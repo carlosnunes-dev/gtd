@@ -29,6 +29,7 @@ Cada utilizador entra com a sua conta e as tarefas ficam associadas à conta, em
 - **O estado segue o dia de execução**: hoje ou passado → Agora; outra data → Depois; a 3 meses ou mais → Incubado. Na edição o estado aparece à direita da data. A lista Agora inclui também as tarefas de Depois/Incubado cuja data já chegou.
 - A notificação não tem data por defeito; ao escolher uma, é sugerido as **8:00 do dia anterior** à execução (ou ao prazo).
 - Recorrência diária, semanal (com escolha dos dias da semana), mensal ou anual, a cada N. Uma tarefa recorrente nunca se duplica: enquanto não for concluída continua a mesma; ao concluí-la passa para a próxima data.
+- **Revisão semanal guiada** (Mais → Revisão semanal): 9 passos, um de cada vez — recolher, esvaziar a Inbox, rever Agora e Depois, agenda das próximas 2 semanas, projetos sem próxima ação, Em espera e Incubado. A data da última revisão é sincronizada; passados 7 dias aparece um aviso no ecrã inicial.
 - **Resumo diário às 8:00** com as tarefas em Agora (pode ser desligado nas Definições).
 - Exportar/importar cópia de segurança (JSON, com anexos) nas Definições.
 - Atalho no desktop: tecla **N** para nova tarefa.
@@ -105,19 +106,34 @@ types { application/manifest+json webmanifest; }
 
 #### Publicação automática (GitHub Actions)
 
-O workflow `.github/workflows/deploy.yml` copia a app para o VPS (por `rsync` sobre SSH) sempre que há alterações no `main`, e pode ser corrido à mão em *Actions → Publicar no VPS → Run workflow*. Configuração, uma única vez:
+O workflow `.github/workflows/deploy.yml` faz `git pull` (só avanço rápido) no clone do servidor, por SSH, sempre que há alterações no `main`; também pode ser corrido à mão em *Actions → Publicar no VPS → Run workflow*. Como não copia nem apaga ficheiros, os que só existem no servidor (ex.: `api/config.local.php`) ficam intactos. Sem o segredo `VPS_SSH_KEY` o workflow termina sem fazer nada e publica-se à mão (`cd /var/www/html/site-apensarem/gtd && git pull`). Para o ligar:
 
-1. No servidor (por exemplo, pela consola web do fornecedor do VPS):
+1. No servidor (como root):
    ```bash
-   apt install -y rsync
    ssh-keygen -t ed25519 -f /root/gtd_deploy -N "" -C "github-actions-gtd"
    cat /root/gtd_deploy.pub >> /root/.ssh/authorized_keys
    cat /root/gtd_deploy        # copiar todo o conteúdo
    rm /root/gtd_deploy /root/gtd_deploy.pub
    ```
 2. No GitHub: *Settings → Secrets and variables → Actions → New repository secret*, nome `VPS_SSH_KEY`, valor = a chave privada copiada.
-3. Por defeito publica em `/var/www/html/site-apensarem/gtd`. Para outro destino, cria em *Variables* a variável `VPS_PATH` com o caminho completo.
+3. Por defeito usa o clone em `/var/www/html/site-apensarem/gtd`. Para outro, cria em *Variables* a variável `VPS_PATH`.
 
+#### Cópias de segurança
+
+Os dados das contas ficam em `/var/lib/gtd`. O script `scripts/backup.sh` guarda um `.tar.gz` por dia em `/var/backups/gtd` e mantém 14 dias. Instalação (como root), uma única vez:
+
+```bash
+cp /var/www/html/site-apensarem/gtd/scripts/backup.sh /usr/local/bin/gtd-backup
+chmod 755 /usr/local/bin/gtd-backup
+echo '30 3 * * * root /usr/local/bin/gtd-backup' > /etc/cron.d/gtd-backup
+/usr/local/bin/gtd-backup && ls -l /var/backups/gtd
+```
+
+#### Segurança do login
+
+- Depois de 10 tentativas falhadas em 15 minutos (pelo mesmo IP ou para o mesmo utilizador), as entradas ficam bloqueadas até passarem os 15 minutos.
+- O utilizador inicial `csmnunes` / `ola` só é criado numa instalação nova. Se o `users.json` desaparecer com dados já existentes, a API recusa-se a funcionar em vez de recriar a conta com a password conhecida: repõe-no da cópia de segurança.
+- O `.htaccess` envia cabeçalhos de segurança (CSP que só permite código do próprio site, `nosniff`, sem iframes de outros sites).
 
 ## Contas e sincronização (PHP)
 

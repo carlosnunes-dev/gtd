@@ -307,3 +307,21 @@ html.auth-open #layout, html.auth-open #tabbar, html.auth-open #fab { display: n
 .users-list .nav-row { gap: 10px; }
 .users-form { display: flex; flex-direction: column; gap: 12px; }
 .users-form h3 { margin: 0; font-size: 1rem; }
+
+/* ---------- Revisão semanal ---------- */
+.nav-row.due .n { color: var(--agora); }
+.review-banner { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 16px; border-radius: var(--radius); background: var(--primary-soft); color: var(--text); text-decoration: none; border: 2px solid var(--primary); }
+.review-banner > .ic:first-child { color: var(--primary); }
+.review-banner span { flex: 1; }
+.review-banner small { color: var(--muted); }
+.review h2 .ic { color: var(--primary); }
+.rv-dots { display: flex; gap: 6px; margin: 4px 0 14px; }
+.rv-dots .rv-dot { flex: 1; height: 6px; padding: 0; border: 0; border-radius: 3px; background: var(--border); cursor: pointer; }
+.rv-dots .rv-dot.past { background: var(--primary-soft); }
+.rv-dots .rv-dot.on { background: var(--primary); }
+.rv-count { font-weight: 700; font-size: 1.05rem; }
+.rv-count.ok { color: var(--green); display: flex; align-items: center; gap: 6px; }
+.review .capture { margin: 12px 0; }
+.rv-projects { margin: 8px -10px; }
+.rv-actions { margin-top: 16px; justify-content: flex-end; }
+.rv-actions .ghost { margin-right: auto; }

@@ -17,6 +17,8 @@ $body = read_body();
 if ($action === 'login') {
   $name = strtolower(trim((string) ($body['username'] ?? '')));
   $pass = (string) ($body['password'] ?? '');
+  $keys = throttle_keys($name);
+  throttle_check($keys);
   $res = with_lock('users', function () use ($name, $pass) {
     $users = load_users();
     $u = $users[$name] ?? null;
@@ -27,6 +29,7 @@ if ($action === 'login') {
     save_users($users);
     return public_user($name, $users[$name]);
   });
+  throttle_record($keys, (bool) $res);
   if (!$res) { sleep(1); fail('Utilizador ou password errados.', 401); }
   json_out(['user' => $res]);
 }
@@ -44,6 +47,8 @@ if ($action === 'logout') {
 
 if ($action === 'password') {
   $u = require_user(true);
+  $keys = throttle_keys($u['name']);
+  throttle_check($keys);
   $old = (string) ($body['current'] ?? '');
   $new = (string) ($body['password'] ?? '');
   check_password_rules($new);
@@ -59,7 +64,7 @@ if ($action === 'password') {
     save_users($users);
     return public_user($u['name'], $me);
   });
-  if (!$res) { sleep(1); fail('A password atual está errada.', 400); }
+  if (!$res) { throttle_record($keys, false); sleep(1); fail('A password atual está errada.', 400); }
   json_out(['user' => $res]);
 }
 

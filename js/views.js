@@ -11,6 +11,7 @@ import * as notify from './notify.js';
 import * as geo from './geo.js';
 import * as Q from './search.js';
 import { renderAccount } from './auth.js';
+import { reviewDue, reviewLabel } from './review.js';
 
 const count = (status) => S.state.tasks.filter((t) => S.effStatus(t) === status).length;
 const activeIn = (pred) => S.state.tasks.filter((t) => S.ACTIVE.includes(t.status) && pred(t)).length;
@@ -30,6 +31,7 @@ export function sections() {
   const ctxActive = S.state.contexts.filter((c) => activeIn((t) => t.contextIds.includes(c.id)) > 0).length;
   const others = [
     { href: '#/contextos', icon: 'at', label: 'Contextos', n: ctxActive, always: true },
+    { href: '#/revisao', icon: 'repeat', label: 'Revisão semanal', n: reviewLabel().toLowerCase(), always: true, cls: reviewDue() ? 'due' : '' },
     { href: '#/espera', icon: 'user', label: 'Em espera', n: activeIn((t) => !!t.waitingFor) },
     { href: '#/agenda', icon: 'calendar', label: 'Agenda', n: activeIn((t) => !!t.execDate) },
     { href: '#/lista/incubado', icon: 'cloud', label: 'Incubado', n: count('incubado') },
@@ -46,13 +48,14 @@ function urgentCount(status) {
 
 export function renderHome(container, current = '') {
   const { main, projects, others } = sections();
-  const row = (s) => `<a class="nav-row ${current === s.href ? 'active' : ''}" href="${s.href}">${icon(s.icon)}<span class="lbl">${esc(s.label)}</span><span class="n">${s.n || ''}</span></a>`;
-  const empty = !main.length && !projects.length && !others.some((s) => s.n > 0);
+  const row = (s) => `<a class="nav-row ${s.cls || ''} ${current === s.href ? 'active' : ''}" href="${s.href}">${icon(s.icon)}<span class="lbl">${esc(s.label)}</span><span class="n">${s.n || ''}</span></a>`;
+  const empty = !main.length && !projects.length && !others.some((s) => typeof s.n === 'number' && s.n > 0);
   container.innerHTML = `
     <form class="capture" autocomplete="off">
       <input name="q" placeholder="O que tens em mente? (vai para a Inbox)" aria-label="Capturar para a Inbox" maxlength="300">
       <button class="icon-btn primary" aria-label="Adicionar à Inbox">${icon('plus')}</button>
     </form>
+    ${reviewDue() && !current ? `<a class="review-banner" href="#/revisao">${icon('repeat')}<span><b>Revisão semanal</b><br><small>${esc(reviewLabel())}. Põe o sistema em dia em poucos passos.</small></span>${icon('chevron')}</a>` : ''}
     ${empty ? `<div class="empty big">${icon('checkCircle')}<h2>Mente limpa</h2><p>Não há tarefas. Captura tudo o que te passa pela cabeça na caixa acima ou no botão +.</p></div>` : ''}
     ${main.length ? `<nav class="cards">${main.map((s) => `<a class="card ${s.cls} ${current === s.href ? 'active' : ''}" href="${s.href}">${icon(s.icon)}<span class="lbl">${s.label}</span><span class="n">${s.n}</span>${urgentCount(s.cls) ? `<span class="badge-urgent" title="Tarefas com prazo próximo ou ultrapassado">${urgentCount(s.cls)}</span>` : ''}</a>`).join('')}</nav>` : ''}
     ${projects.length ? `<section class="group"><h2><a href="#/projetos">Projetos</a></h2>${projects.map(row).join('')}</section>` : ''}

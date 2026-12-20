@@ -2,6 +2,7 @@
 import * as S from './store.js';
 import { icon } from './icons.js';
 import { renderHome, renderList, renderProjects, renderContexts, renderSettings, renderArchive } from './views.js';
+import { renderReview } from './review.js';
 import { openEditor } from './editor.js';
 import * as notify from './notify.js';
 import * as geo from './geo.js';
@@ -24,6 +25,7 @@ function parseRoute() {
   if (a === 'agenda') return { name: 'list', key: 'agenda', href: '#/agenda' };
   if (a === 'projetos') return { name: 'projects', title: 'Projetos', href: '#/projetos' };
   if (a === 'contextos') return { name: 'contexts', title: 'Contextos', href: '#/contextos' };
+  if (a === 'revisao') return { name: 'review', title: 'Revisão semanal', href: '#/revisao' };
   if (a === 'definicoes') return { name: 'settings', title: 'Definições', href: '#/definicoes' };
   if (a === 'tarefa') return { name: 'task', id: b };
   return { name: 'home' };
@@ -79,6 +81,7 @@ function render() {
   else if (route.name === 'contexts') renderContexts(view);
   else if (route.name === 'archive') renderArchive(view);
   else if (route.name === 'settings') renderSettings(view);
+  else if (route.name === 'review') renderReview(view);
   if (route.href === render.prevHref) window.scrollTo(0, scroll); else window.scrollTo(0, 0);
   render.prevHref = route.href;
   if (refocus) {

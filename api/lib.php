@@ -72,10 +72,15 @@ function valid_username(string $u): bool {
 // ---------- Utilizadores ----------
 function users_file(): string { return data_dir() . '/users.json'; }
 
-/** Utilizadores; na primeira utilização cria o utilizador inicial csmnunes / ola (troca obrigatória) */
+/**
+ * Utilizadores. Só numa instalação nova (sem dados de contas) cria o utilizador inicial
+ * csmnunes / ola (troca obrigatória). Se o ficheiro faltar mas já houver dados, não recria
+ * a conta com a password conhecida: é preciso repor o users.json (ex.: da cópia de segurança).
+ */
 function load_users(): array {
   $users = read_json(users_file(), null);
   if ($users === null) {
+    if (is_file(users_file()) || is_dir(data_dir() . '/u')) fail('O ficheiro de utilizadores está em falta ou danificado. Repõe-no a partir da cópia de segurança.', 500);
     $users = ['csmnunes' => [
       'hash' => password_hash('ola', PASSWORD_DEFAULT), 'mustChange' => true, 'admin' => true,
       'createdAt' => time(), 'tokens' => [],
@@ -140,4 +145,44 @@ function require_post(): void {
 function check_password_rules(string $p): void {
   if (mb_strlen($p) < 6) fail('A password tem de ter pelo menos 6 caracteres.');
   if (mb_strlen($p) > 200) fail('Password demasiado longa.');
+}
+
+// ---------- Limite de tentativas de entrada ----------
+const GTD_THROTTLE_MAX = 10;         // tentativas falhadas permitidas…
+const GTD_THROTTLE_WINDOW = 15 * 60; // …nesta janela (segundos); depois fica bloqueado até ela passar
+
+function client_ip(): string { return (string) ($_SERVER['REMOTE_ADDR'] ?? '?'); }
+
+/** Chaves a controlar num pedido de entrada: o IP e o nome de utilizador */
+function throttle_keys(string $name): array {
+  return ['ip:' . client_ip(), 'u:' . substr($name, 0, 64)];
+}
+
+/** Falha com 429 se alguma das chaves excedeu o limite */
+function throttle_check(array $keys): void {
+  $all = read_json(data_dir() . '/throttle.json', []);
+  $now = time();
+  foreach ($keys as $k) {
+    $hits = array_filter($all[$k] ?? [], fn($t) => $t > $now - GTD_THROTTLE_WINDOW);
+    if (count($hits) >= GTD_THROTTLE_MAX) {
+      $wait = (int) ceil((min($hits) + GTD_THROTTLE_WINDOW - $now) / 60);
+      fail("Demasiadas tentativas falhadas. Tenta de novo daqui a $wait min.", 429);
+    }
+  }
+}
+
+/** Regista uma tentativa falhada (ou limpa o registo do utilizador, se $ok) */
+function throttle_record(array $keys, bool $ok): void {
+  with_lock('throttle', function () use ($keys, $ok) {
+    $file = data_dir() . '/throttle.json';
+    $all = read_json($file, []);
+    $now = time();
+    foreach ($all as $k => $hits) {
+      $all[$k] = array_values(array_filter((array) $hits, fn($t) => $t > $now - GTD_THROTTLE_WINDOW));
+      if (!$all[$k]) unset($all[$k]);
+    }
+    if ($ok) unset($all[$keys[1]]);
+    else foreach ($keys as $k) $all[$k][] = $now;
+    write_json($file, $all);
+  });
 }

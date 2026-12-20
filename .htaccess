@@ -16,8 +16,18 @@ AddType text/javascript .js
   </FilesMatch>
 </IfModule>
 
+# Cabeçalhos de segurança: só código e ligações do próprio site
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "same-origin"
+  Header always set X-Frame-Options "DENY"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(self)"
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' data: blob:; media-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; manifest-src 'self'; worker-src 'self'"
+</IfModule>
+
 # Não expor o repositório git nem ficheiros internos
 RedirectMatch 404 /\.git
+RedirectMatch 404 /scripts/
 <FilesMatch "^(README\.md)$">
   Require all denied
 </FilesMatch>
