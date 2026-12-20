@@ -1,6 +1,6 @@
 // Service worker: funcionamento offline, cliques em notificações e verificação
 // periódica de lembretes em segundo plano (onde o browser o permitir).
-const CACHE = 'gtd-v12';
+const CACHE = 'gtd-v13';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/db.js', './js/store.js', './js/util.js', './js/icons.js', './js/ui.js',
@@ -18,19 +18,27 @@ self.addEventListener('activate', (e) => {
     .then(() => self.clients.claim()));
 });
 
-// Rede primeiro (para receber atualizações), cache como alternativa offline
+// Cache primeiro (a app abre logo, mesmo com rede fraca) e atualização em segundo plano.
+// As versões novas chegam com um sw.js novo (CACHE diferente), que recarrega a app ao ativar.
+async function refresh(req) {
+  // no-cache: revalida com o servidor, para não guardar ficheiros antigos da cache HTTP
+  const res = await fetch(req, req.mode === 'navigate' ? {} : { cache: 'no-cache' });
+  if (res.ok) await (await caches.open(CACHE)).put(req, res.clone());
+  return res;
+}
+
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   // A API nunca passa pela cache
   if (url.pathname.includes('/api/')) return;
-  e.respondWith(
-    // no-cache: revalida sempre com o servidor, para não usar ficheiros antigos da cache HTTP
-    (e.request.mode === 'navigate' ? fetch(e.request) : fetch(e.request, { cache: 'no-cache' })).then((res) => {
-      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
-      return res;
-    }).catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match('./index.html'))),
-  );
+  e.respondWith((async () => {
+    const cached = await caches.match(e.request, { ignoreSearch: true }) ||
+      (e.request.mode === 'navigate' ? await caches.match('./index.html') : undefined);
+    const fresh = refresh(e.request);
+    if (cached) { e.waitUntil(fresh.catch(() => {})); return cached; }
+    return fresh.catch(() => caches.match('./index.html'));
+  })());
 });
 
 self.addEventListener('notificationclick', (e) => {

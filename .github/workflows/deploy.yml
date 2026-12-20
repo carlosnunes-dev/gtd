@@ -1,7 +1,10 @@
 # Publica a app no VPS (Apache) sempre que há alterações no ramo main.
+# No servidor a app é um clone git: a publicação faz "git pull" lá, por SSH.
+# Assim os ficheiros que só existem no servidor (ex.: api/config.local.php) nunca são apagados.
 # Requer o segredo VPS_SSH_KEY: chave privada cuja chave pública está em
-# /root/.ssh/authorized_keys no servidor. Opcional: variável VPS_PATH
-# (pasta de destino; por defeito /var/www/html/site-apensarem/gtd).
+# /root/.ssh/authorized_keys no servidor. Sem o segredo, o workflow não faz nada
+# (publica-se à mão com git pull). Opcional: variável VPS_PATH
+# (pasta do clone; por defeito /var/www/html/site-apensarem/gtd).
 name: Publicar no VPS
 
 on:
@@ -20,26 +23,28 @@ jobs:
       VPS_HOST: apensarem.net
       VPS_USER: root
       VPS_PATH: ${{ vars.VPS_PATH || '/var/www/html/site-apensarem/gtd' }}
+      HAS_KEY: ${{ secrets.VPS_SSH_KEY != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - name: Sem chave SSH
+        if: env.HAS_KEY != 'true'
+        run: echo "::notice::Segredo VPS_SSH_KEY não definido. Publicação automática desligada; atualiza o servidor com git pull."
 
       - name: Preparar SSH
+        if: env.HAS_KEY == 'true'
         env:
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
         run: |
-          if [ -z "$VPS_SSH_KEY" ]; then echo "::error::Falta o segredo VPS_SSH_KEY"; exit 1; fi
           mkdir -p ~/.ssh && chmod 700 ~/.ssh
           printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
           ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
 
-      - name: Copiar ficheiros
+      - name: Atualizar o clone no servidor
+        if: env.HAS_KEY == 'true'
         run: |
-          SSH="ssh -i ~/.ssh/id_deploy -o BatchMode=yes"
-          $SSH "$VPS_USER@$VPS_HOST" "mkdir -p '$VPS_PATH'"
-          rsync -az --delete --exclude '.git' --exclude '.github' -e "$SSH" ./ "$VPS_USER@$VPS_HOST:$VPS_PATH/"
-          # Dá os ficheiros ao mesmo dono da pasta-mãe (ex.: www-data)
-          $SSH "$VPS_USER@$VPS_HOST" "chown -R --reference=\"\$(dirname '$VPS_PATH')\" '$VPS_PATH'"
+          ssh -i ~/.ssh/id_deploy -o BatchMode=yes "$VPS_USER@$VPS_HOST" \
+            "cd '$VPS_PATH' && git fetch --quiet origin main && git merge --ff-only FETCH_HEAD && git log --oneline -1"
 
       - name: Verificar
+        if: env.HAS_KEY == 'true'
         run: |
           curl -fsS -o /dev/null -w 'HTTP %{http_code}\n' "https://$VPS_HOST/gtd/" || echo "::warning::https://$VPS_HOST/gtd/ não respondeu 200"
