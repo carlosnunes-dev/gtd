@@ -120,14 +120,25 @@ O workflow `.github/workflows/deploy.yml` faz `git pull` (só avanço rápido) n
 
 #### Cópias de segurança
 
-Os dados das contas ficam em `/var/lib/gtd`. O script `scripts/backup.sh` guarda um `.tar.gz` por dia em `/var/backups/gtd` e mantém 14 dias. Instalação (como root), uma única vez:
+Os dados das contas ficam em `/var/lib/gtd`. O script `scripts/backup.sh` guarda-os todos os dias no Google Drive, na pasta **Cópias de segurança de projetos / GTD**, através do `rclone` (ligação `gdrive:` já configurada no servidor):
+
+| Pasta | Frequência | Ficam |
+|---|---|---|
+| `diarias/` | todos os dias | as últimas 7 |
+| `semanais/` | uma por semana | as últimas 5 (cobre um mês) |
+| `mensais/` | uma por mês | as últimas 12 |
+
+As cópias retiradas vão para o lixo do Drive. O registo fica em `/var/log/gtd-backup.log`. Instalação (como root), uma única vez:
 
 ```bash
 cp /var/www/html/site-apensarem/gtd/scripts/backup.sh /usr/local/bin/gtd-backup
 chmod 755 /usr/local/bin/gtd-backup
-echo '30 3 * * * root /usr/local/bin/gtd-backup' > /etc/cron.d/gtd-backup
-/usr/local/bin/gtd-backup && ls -l /var/backups/gtd
+echo 'GTD_BACKUP_FOLDER_ID=<ID da pasta GTD no Drive>' > /etc/gtd-backup.conf
+echo '30 3 * * * root /usr/local/bin/gtd-backup >> /var/log/gtd-backup.log 2>&1' > /etc/cron.d/gtd-backup
+/usr/local/bin/gtd-backup
 ```
+
+Se o script mudar, é preciso voltar a copiá-lo para `/usr/local/bin/gtd-backup`.
 
 #### Segurança do login
 
@@ -153,7 +164,7 @@ mkdir -p /var/lib/gtd && chown www-data:www-data /var/lib/gtd && chmod 700 /var/
 
 Para outro caminho, cria `api/config.local.php` com `<?php return ['data_dir' => '/caminho'];` (ou a variável de ambiente `GTD_DATA_DIR`). Para correr localmente: `GTD_DATA_DIR=/tmp/gtd php -S localhost:8080`.
 
-Cópia de segurança dos dados no servidor: basta copiar a pasta de dados.
+Cópia de segurança dos dados no servidor: ver [Cópias de segurança](#cópias-de-segurança).
 
 ## Tarefas a partir de emails
 
