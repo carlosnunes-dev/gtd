@@ -131,7 +131,6 @@ Os dados das contas ficam em `/var/lib/gtd`. O script `scripts/backup.sh` guarda
 As cópias retiradas vão para o lixo do Drive. O registo fica em `/var/log/gtd-backup.log`. Instalação (como root), uma única vez:
 
 ```bash
-# 1. Script e agendamento
 cp /var/www/html/site-apensarem/gtd/scripts/backup.sh /usr/local/bin/gtd-backup
 chmod 755 /usr/local/bin/gtd-backup
 echo 'GTD_BACKUP_FOLDER_ID=<ID da pasta GTD no Drive>' > /etc/gtd-backup.conf
