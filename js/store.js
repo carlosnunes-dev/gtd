@@ -18,7 +18,7 @@ export const state = {
   tasks: [],
   projects: [],
   contexts: [],
-  meta: { orders: {}, sortModes: {}, settings: { geo: false, daily: true }, geoInside: [] },
+  meta: { orders: {}, sortModes: {}, settings: { geo: false, daily: true }, geoInside: [], lastReview: null },
   /** Contextos com localização onde estou agora (Set de ids); null enquanto a posição atual não é conhecida */
   here: null,
 };

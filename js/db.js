@@ -35,7 +35,7 @@ export async function get(store, key) {
 // ---------- Registo de alterações para sincronizar ----------
 /** Lojas sincronizadas com o servidor; da 'meta' só estas chaves */
 export const SYNC_STORES = ['tasks', 'projects', 'contexts', 'files'];
-export const SYNC_META = ['orders', 'sortModes'];
+export const SYNC_META = ['orders', 'sortModes', 'lastReview'];
 let tracking = false;
 let pending = null; // { 'loja/chave': instante da alteração }
 let onChange = null;

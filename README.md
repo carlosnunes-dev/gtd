@@ -29,6 +29,7 @@ Cada utilizador entra com a sua conta e as tarefas ficam associadas à conta, em
 - **O estado segue o dia de execução**: hoje ou passado → Agora; outra data → Depois; a 3 meses ou mais → Incubado. Na edição o estado aparece à direita da data. A lista Agora inclui também as tarefas de Depois/Incubado cuja data já chegou.
 - A notificação não tem data por defeito; ao escolher uma, é sugerido as **8:00 do dia anterior** à execução (ou ao prazo).
 - Recorrência diária, semanal (com escolha dos dias da semana), mensal ou anual, a cada N. Uma tarefa recorrente nunca se duplica: enquanto não for concluída continua a mesma; ao concluí-la passa para a próxima data.
+- **Revisão semanal guiada** (Mais → Revisão semanal): 9 passos, um de cada vez — recolher, esvaziar a Inbox, rever Agora e Depois, agenda das próximas 2 semanas, projetos sem próxima ação, Em espera e Incubado. A data da última revisão é sincronizada; passados 7 dias aparece um aviso no ecrã inicial.
 - **Resumo diário às 8:00** com as tarefas em Agora (pode ser desligado nas Definições).
 - Exportar/importar cópia de segurança (JSON, com anexos) nas Definições.
 - Atalho no desktop: tecla **N** para nova tarefa.
