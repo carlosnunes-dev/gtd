@@ -120,14 +120,34 @@ O workflow `.github/workflows/deploy.yml` faz `git pull` (só avanço rápido) n
 
 #### Cópias de segurança
 
-Os dados das contas ficam em `/var/lib/gtd`. O script `scripts/backup.sh` guarda um `.tar.gz` por dia em `/var/backups/gtd` e mantém 14 dias. Instalação (como root), uma única vez:
+Os dados das contas ficam em `/var/lib/gtd`. O script `scripts/backup.sh` corre todos os dias às 3:30, guarda um `.tar.gz` em `/var/backups/gtd` (7 dias no servidor) e envia-o para o Google Drive, pasta *Cópias de segurança de projetos/GTD*, com esta rotação:
+
+| Pasta no Drive | Que cópia | Durante |
+|---|---|---|
+| `diarias/` | todas | 7 dias |
+| `semanais/` | a de domingo | 1 mês |
+| `mensais/` | a do dia 1 | 1 ano |
+
+Instalação no servidor (como root), uma única vez:
 
 ```bash
+# 1. Script e agendamento
 cp /var/www/html/site-apensarem/gtd/scripts/backup.sh /usr/local/bin/gtd-backup
 chmod 755 /usr/local/bin/gtd-backup
-echo '30 3 * * * root /usr/local/bin/gtd-backup' > /etc/cron.d/gtd-backup
-/usr/local/bin/gtd-backup && ls -l /var/backups/gtd
+echo '30 3 * * * root /usr/local/bin/gtd-backup >> /var/log/gtd-backup.log 2>&1' > /etc/cron.d/gtd-backup
+
+# 2. rclone e acesso ao Google Drive
+curl -fsSL https://rclone.org/install.sh | bash
+#    No Mac (tem browser): brew install rclone && rclone authorize "drive"
+#    → entra na conta Google e copia o token JSON que aparece no terminal.
+rclone config create gtddrive drive scope=drive use_trash=false \
+  root_folder_id=<id da pasta GTD no Drive> token='<token JSON>'
+
+# 3. Testar
+/usr/local/bin/gtd-backup && rclone ls gtddrive:
 ```
+
+Sem o remoto `gtddrive` configurado, o script faz só a cópia local. Repor: descarregar o ficheiro e `tar -xzf gtd-AAAA-MM-DD.tar.gz -C /var/lib && chown -R www-data: /var/lib/gtd`.
 
 #### Segurança do login
 
