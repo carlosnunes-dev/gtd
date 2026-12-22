@@ -17,7 +17,7 @@ Cada utilizador entra com a sua conta e as tarefas ficam associadas à conta, em
 - Arquivo: cada tarefa tem um botão para arquivar e cada projeto também pode ser arquivado (com as suas tarefas por fazer). A secção Arquivo mostra os projetos e as tarefas arquivados e permite tirá-los do arquivo.
 - Adiar: as tarefas em Agora, Depois e Incubado têm um botão (despertador) para adiar o dia de execução 1, 2 ou 3 dias ou 1 semana, sem mudar o prazo. Conta a partir de hoje (ou do dia de execução, se for futuro); uma notificação marcada para antes do novo dia avança o mesmo. Pode ser desfeito no aviso.
 - Cada tarefa tem nome e, opcionalmente: descrição em texto rico (negrito, itálico, títulos, listas, ligações e **caixas de verificação clicáveis**), anexos, dia de execução, prazo, momento da notificação, contextos (vários), projeto, pessoa a quem foi delegada e recorrência (diária/semanal/mensal/anual, a cada N).
-- Na edição escolhe-se um projeto/contexto existente ou cria-se um novo. Contextos iniciais: `@casa` e `@trabalho`. Cada contexto pode ter uma localização (ponto + raio).
+- Na edição escolhe-se um projeto/contexto existente ou cria-se um novo. Contextos iniciais: `@todos`, `@casa` e `@trabalho`. `@todos` é exclusivo: escolhê-lo desmarca os restantes e escolher outro desmarca-o. Cada contexto pode ter uma localização (ponto + raio).
 - Nas listas: concluir (círculo), editar (lápis), apagar (lixo), processar (funil, só na Inbox).
   Indicadores: 📄 folha = tem descrição; ☑ caixa com visto = tem lista de verificação; 📎 anexos; 🔁 recorrente; 📍 lembrete por localização.
   Tocar na tarefa mostra a descrição, onde se podem marcar as caixas.
@@ -25,7 +25,7 @@ Cada utilizador entra com a sua conta e as tarefas ficam associadas à conta, em
 - **Pesquisa e filtros**: a lupa à direita da ordenação abre uma caixa que pesquisa nos títulos e nas notas (sem distinguir maiúsculas nem acentos). Os resultados aparecem divididos entre a lista atual e as **restantes listas**. Os filtros (data de execução, prazo, projeto, contexto, estado, em espera, com anexos, com lista de verificação, recorrentes) aplicam-se a ambos; sem texto, filtram só a lista atual. Fechar a pesquisa limpa-a.
 - Cores: **laranja** quando o dia de execução já passou; **vermelho** a partir de 2 dias antes do prazo; **vermelho a piscar** quando o prazo foi ultrapassado.
 - Concluir uma tarefa recorrente guarda uma cópia em Concluídas e avança as datas para a próxima ocorrência.
-- Tarefas novas vêm com `@casa` e `@trabalho` escolhidos e com dia de execução **hoje** (estado Agora); tocar numa tarefa da Inbox abre a edição.
+- Tarefas novas vêm com `@todos` escolhido (ou só com o contexto em cuja lista são criadas) e com dia de execução **hoje** (estado Agora); tocar numa tarefa da Inbox abre a edição.
 - **O estado segue o dia de execução**: hoje ou passado → Agora; outra data → Depois; a 3 meses ou mais → Incubado. Na edição o estado aparece à direita da data. A lista Agora inclui também as tarefas de Depois/Incubado cuja data já chegou.
 - A notificação não tem data por defeito; ao escolher uma, é sugerido as **8:00 do dia anterior** à execução (ou ao prazo).
 - Recorrência diária, semanal (com escolha dos dias da semana), mensal ou anual, a cada N. Uma tarefa recorrente nunca se duplica: enquanto não for concluída continua a mesma; ao concluí-la passa para a próxima data.

@@ -65,6 +65,17 @@ function with_lock(string $name, callable $fn) {
   try { return $fn(); } finally { flock($h, LOCK_UN); fclose($h); }
 }
 
+/** Id do contexto @todos de uma conta; cria-o (com o mesmo id fixo da app) se ainda não existir */
+function all_context_id(array &$db): string {
+  if (isset($db['items']['contexts/todos']) && empty($db['items']['contexts/todos']['d'])) return 'todos';
+  foreach ($db['items'] as $id => $it) {
+    if (str_starts_with((string) $id, 'contexts/') && empty($it['d']) && strtolower($it['v']['name'] ?? '') === '@todos') return $it['v']['id'];
+  }
+  $db['rev']++;
+  $db['items']['contexts/todos'] = ['rev' => $db['rev'], 't' => (int) round(microtime(true) * 1000), 'v' => ['id' => 'todos', 'name' => '@todos', 'location' => null]];
+  return 'todos';
+}
+
 function valid_username(string $u): bool {
   return (bool) preg_match('/^[a-z0-9][a-z0-9._-]{1,31}$/', $u);
 }
