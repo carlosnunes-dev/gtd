@@ -469,8 +469,10 @@ export function renderContexts(container) {
 
 export function editContext(c) {
   const loc = c.location || {};
+  const isAll = c === S.allContext(); // @todos é o predefinido: não se renomeia nem se apaga
   const f = html(`<form class="task-form" novalidate>
-    <label class="field"><span>Nome</span><input name="name" required maxlength="60" value="${esc(c.name)}"></label>
+    <label class="field"><span>Nome</span><input name="name" required maxlength="60" value="${esc(c.name)}" ${isAll ? 'readonly' : ''}></label>
+    ${isAll ? '<p class="hint">É o contexto predefinido das tarefas novas, por isso não pode ser renomeado nem apagado.</p>' : ''}
     <fieldset class="field"><legend>${icon('pin')} Localização</legend>
       <p class="hint">Quando estiveres a menos de <i>raio</i> metros deste ponto (com a app aberta), recebes um lembrete das tarefas deste contexto marcadas com "Notificar quando chegar ao local".</p>
       <button type="button" class="btn small" data-here>${icon('pin', 'xs')} Usar a minha localização atual</button>
@@ -481,7 +483,7 @@ export function editContext(c) {
       </div>
       <p class="hint map-link"></p>
     </fieldset>
-    <div class="form-actions"><button type="button" class="btn ghost danger-text" data-del>${icon('trash')} Apagar</button>
+    <div class="form-actions">${isAll ? '' : `<button type="button" class="btn ghost danger-text" data-del>${icon('trash')} Apagar</button>`}
       <button type="button" class="btn ghost" data-clear>Remover localização</button><span class="spacer"></span><button class="btn primary">Guardar</button></div></form>`);
   const s = openSheet({ title: 'Contexto', content: f });
   const updLink = () => {
@@ -518,13 +520,13 @@ export function editContext(c) {
     geo.refresh();
     if (hasLoc && !S.state.meta.settings.geo) toast('Ativa os lembretes por localização nas Definições');
   });
-  f.querySelector('[data-del]').onclick = async () => {
+  f.querySelector('[data-del]')?.addEventListener('click', async () => {
     s.close();
     if (await confirmSheet(`Apagar o contexto ${c.name}? É removido de todas as tarefas.`, 'Apagar')) {
       await S.deleteContext(c);
       if (location.hash.includes(c.id)) location.hash = '#/contextos';
     }
-  };
+  });
 }
 
 // ---------------- Definições ----------------

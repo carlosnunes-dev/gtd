@@ -41,6 +41,7 @@ export async function init() {
     for (const name of ['@casa', '@trabalho']) await saveContext({ id: uid(), name, location: null }, false);
     await db.put('meta', true, 'seeded');
   }
+  if (!allContext()) await saveContext({ id: ALL_CONTEXT_ID, name: '@todos', location: null }, false);
 }
 
 export const saveMeta = (k) => db.put('meta', state.meta[k], k);
@@ -63,9 +64,22 @@ export function effStatus(t) {
   return t.status;
 }
 
-/** Contextos escolhidos por defeito numa tarefa nova (@casa e @trabalho) */
+/** Id fixo do contexto @todos: igual em todos os dispositivos, para a sincronização não o duplicar */
+export const ALL_CONTEXT_ID = 'todos';
+/** Contexto @todos (predefinido e exclusivo: não se combina com outros) */
+export const allContext = () => getContext(ALL_CONTEXT_ID) || state.contexts.find((c) => c.name.toLowerCase() === '@todos');
+
+/** Contextos escolhidos por defeito numa tarefa nova (@todos) */
 export function defaultContextIds() {
-  return state.contexts.filter((c) => ['@casa', '@trabalho'].includes(c.name.toLowerCase())).map((c) => c.id);
+  const all = allContext();
+  return all ? [all.id] : [];
+}
+
+/** Junta um contexto à escolha: @todos retira os restantes; qualquer outro retira @todos */
+export function addContextTo(ids, id) {
+  const allId = allContext()?.id;
+  if (id === allId) return [id];
+  return [...ids.filter((x) => x !== allId && x !== id), id];
 }
 
 /** Notificação predefinida: 8:00 do dia anterior à execução (ou ao prazo). Se já passou, 8:00 do próprio dia; se também já passou, nenhuma. */
@@ -105,7 +119,7 @@ export function newTask(over = {}) {
     contextIds: [], projectId: null, waitingFor: '', recurrence: null, attachments: [],
     createdAt: Date.now(), updatedAt: Date.now(), completedAt: null, trashedAt: null,
     ...over,
-    contextIds: over.contextIds ? [...new Set([...over.contextIds, ...defaultContextIds()])] : defaultContextIds(),
+    contextIds: over.contextIds?.length ? [...over.contextIds] : defaultContextIds(),
   };
 }
 
