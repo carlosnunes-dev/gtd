@@ -377,6 +377,22 @@ export function tasksFor(key) {
   return list;
 }
 
+/** Recorrência que calha todos os dias (diária sem intervalo, ou semanal nos 7 dias) */
+export function isDaily(t) {
+  const r = t.recurrence;
+  if (!r || (Number(r.interval) || 1) > 1) return false;
+  return r.freq === 'diaria' || (r.freq === 'semanal' && r.days?.length === 7);
+}
+
+/** Tarefas por fazer com execução nos próximos n dias (a partir de amanhã), sem as que se repetem todos os dias */
+export function upcoming(n) {
+  const today = todayStr();
+  const last = addInterval(today, 'diaria', n);
+  return state.tasks
+    .filter((t) => ['inbox', 'depois', 'incubado'].includes(t.status) && t.execDate > today && t.execDate <= last && !isDaily(t))
+    .sort((a, b) => isElsewhere(a) - isElsewhere(b) || dateSort(a, b));
+}
+
 export async function setManualOrder(key, ids) {
   state.meta.orders[key] = ids;
   state.meta.sortModes[key] = 'manual';

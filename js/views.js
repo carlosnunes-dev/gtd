@@ -152,6 +152,17 @@ function geoHint(tasks) {
 }
 
 // ---------------- Lista ----------------
+/** Nº de dias da opção "próximos dias" no Agora e se está aberta (só em memória) */
+const UPCOMING_DAYS = 3;
+let upcomingOpen = false;
+
+function upcomingHtml() {
+  const list = S.upcoming(UPCOMING_DAYS);
+  return `<button type="button" class="btn upcoming-toggle" data-upcoming aria-expanded="${upcomingOpen}">${icon('calendar', 'xs')} ${upcomingOpen ? 'Esconder' : 'Ver'} próximos ${UPCOMING_DAYS} dias <span class="n">${list.length}</span></button>
+    ${!upcomingOpen ? '' : list.length ? `<ul class="tasks upcoming">${list.map((t) => taskRow(t, 's:depois')).join('')}</ul>`
+      : `<p class="hint res-empty">Sem tarefas para os próximos ${UPCOMING_DAYS} dias.</p>`}`;
+}
+
 export function renderList(container, key, opts = {}) {
   const def = S.listDef(key);
   if (!def) { container.innerHTML = `<div class="empty">${icon('x')}<p>Lista não encontrada.</p></div>`; return; }
@@ -205,7 +216,8 @@ export function renderList(container, key, opts = {}) {
     if (!searching()) {
       results.innerHTML = tasks.length ? `<ul class="tasks ${mode === 'manual' ? 'manual' : ''}">${tasks.map((t) => taskRow(t, key)).join('')}</ul>`
         : `<div class="empty">${icon(def.status === 'arquivado' ? 'archive' : 'checkCircle')}<p>${def.status === 'inbox' ? 'Inbox vazia. Tudo processado!' : def.status === 'arquivado' ? 'Não há tarefas arquivadas.' : 'Sem tarefas nesta lista.'}</p></div>`;
-      const ul = results.querySelector('ul.tasks');
+      if (key === 's:agora') results.insertAdjacentHTML('beforeend', upcomingHtml());
+      const ul = results.querySelector('ul.tasks:not(.upcoming)');
       if (ul) enableDrag(ul, key);
       return;
     }
@@ -286,6 +298,12 @@ export function renderList(container, key, opts = {}) {
   });
 
   results.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-upcoming]')) {
+      upcomingOpen = !upcomingOpen;
+      drawResults();
+      results.querySelector('[data-upcoming]').focus({ preventScroll: true });
+      return;
+    }
     const el = e.target.closest('[data-a]');
     if (!el || e.target.closest('a.m')) return;
     const li = el.closest('li.task');
