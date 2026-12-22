@@ -33,13 +33,33 @@ function parseRoute() {
 
 let lastRoute = { name: 'home' };
 
+// ---------- Vista de abertura ----------
+/** Inbox se tiver tarefas, senão Agora, senão o ecrã inicial (Outras) */
+const startList = () => ['inbox', 'agora'].find((s) => S.tasksFor(`s:${s}`).length);
+const startHref = () => { const s = startList(); return s ? `#/lista/${s}` : '#/'; };
+
+/** Ao fim deste tempo em segundo plano, voltar à app conta como abri-la */
+const AWAY_MS = 5 * 60 * 1000;
+const AWAY_KEY = 'gtd-hidden-at';
+const wasAway = () => { const at = Number(localStorage.getItem(AWAY_KEY)); return at > 0 && Date.now() - at > AWAY_MS; };
+
+/** Até quando a vista de abertura ainda pode mudar com os dados que chegam do servidor (0 = o utilizador já mexeu) */
+let settleUntil = 0;
+function goToStart() {
+  history.replaceState(null, '', startHref());
+  settleUntil = Date.now() + 15000;
+}
+/** A meio de alguma coisa: folha aberta, texto por gravar ou pesquisa, revisão semanal */
+const isBusy = () => !!document.querySelector('dialog[open]') || location.hash.startsWith('#/revisao') ||
+  [...document.querySelectorAll('#layout input:not([type=checkbox]):not([type=radio])')].some((i) => i.matches('.capture input, .search-bar input') && i.value);
+
 function render() {
   let route = parseRoute();
   if (route.name === 'task') {
     // Ligação direta para uma tarefa (ex.: a partir de uma notificação)
     const id = route.id;
     const t = id === 'nova' ? null : S.getTask(id);
-    history.replaceState(null, '', lastRoute.href || '#/');
+    history.replaceState(null, '', lastRoute.href || startHref());
     route = parseRoute();
     if (t || id === 'nova') setTimeout(() => (t ? openEditor(t) : newTaskFromRoute()));
   }
@@ -51,8 +71,8 @@ function render() {
   // Barra lateral (desktop): o ecrã inicial funciona como navegação
   let homeList = null;
   if (route.name === 'home' && isDesk) {
-    // No desktop, o ecrã inicial mostra a Inbox (ou a primeira lista com tarefas)
-    homeList = ['inbox', 'agora', 'depois'].find((s) => S.state.tasks.some((t) => t.status === s)) || 'inbox';
+    // No desktop, o ecrã inicial mostra a Inbox ou o Agora; sem tarefas em nenhum, as Outras
+    homeList = startList();
   }
   if (isDesk) renderHome(side.querySelector('.side-body'), homeList ? `#/lista/${homeList}` : route.href || '');
 
@@ -160,27 +180,41 @@ async function main() {
   await S.init();
   S.subscribe(render);
   sync.start({
-    onData: async () => { await S.init(); if (!document.querySelector('dialog[open]')) S.emit(); },
+    onData: async () => {
+      await S.init();
+      if (document.querySelector('dialog[open]')) return;
+      if (Date.now() < settleUntil && !isBusy()) history.replaceState(null, '', startHref());
+      S.emit();
+    },
     onAuth: (kind) => reauth(kind),
     onStatus: (st) => {
       const el = document.querySelector('[data-sync-status]');
       if (el) el.textContent = syncLabel(st);
     },
   });
-  // Ao abrir a app: Inbox se tiver tarefas, senão Agora, senão o ecrã Mais
-  if (!location.hash.replace(/^#\/?/, '')) {
-    const start = ['inbox', 'agora'].find((s) => S.tasksFor(`s:${s}`).length);
-    if (start) history.replaceState(null, '', `#/lista/${start}`);
-  }
+  // Um endereço com destino (atalho, notificação) é respeitado; uma página reposta pelo sistema ao fim de algum tempo não
+  const restored = performance.getEntriesByType('navigation')[0]?.type !== 'navigate';
+  if (!location.hash.replace(/^#\/?/, '') || (restored && wasAway() && !location.hash.startsWith('#/revisao'))) goToStart();
+  for (const ev of ['pointerdown', 'keydown', 'hashchange']) window.addEventListener(ev, () => { settleUntil = 0; }, true);
   window.addEventListener('hashchange', render);
   desktop.addEventListener('change', render);
   // Atualiza cores (atrasos) quando o dia muda e ao voltar à app
   setInterval(() => { if (!document.querySelector('dialog[open]')) render(); }, 5 * 60 * 1000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && !document.querySelector('dialog[open]')) render(); });
+  let notifiedAt = 0; // última navegação pedida por uma notificação
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { localStorage.setItem(AWAY_KEY, Date.now()); return; }
+    if (wasAway() && !isBusy() && Date.now() - notifiedAt > 3000) goToStart();
+    if (!document.querySelector('dialog[open]')) render();
+  });
   render();
 
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.type === 'navigate') location.hash = e.data.url.split('#')[1] || '/'; });
+    navigator.serviceWorker.addEventListener('message', (e) => {
+      if (e.data?.type !== 'navigate') return;
+      notifiedAt = Date.now();
+      settleUntil = 0;
+      location.hash = e.data.url.split('#')[1] || '/';
+    });
   }
   notify.start();
   geo.start();
