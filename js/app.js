@@ -8,7 +8,8 @@ import * as notify from './notify.js';
 import * as geo from './geo.js';
 import * as db from './db.js';
 import * as sync from './sync.js';
-import { ensureSession, reauth, syncLabel } from './auth.js';
+import { ensureSession, reauth, syncLabel, pendingLabel } from './auth.js';
+import { toast } from './util.js';
 
 const $ = (s) => document.querySelector(s);
 const desktop = matchMedia('(min-width: 900px)');
@@ -127,6 +128,29 @@ function renderTabbar(route) {
     `<span class="tab-ic">${icon(t.icon)}${t.n ? `<span class="tab-n">${t.n > 99 ? '99+' : t.n}</span>` : ''}</span><span class="tab-lbl">${t.label}</span></a>`).join('');
 }
 
+// Indicador no topo: sem ligação e/ou alterações por enviar. Um envio normal demora pouco e não chega a aparecer.
+const PILL_DELAY = 4000;
+let pillTimer;
+function renderSyncPill(st = sync.status) {
+  const el = $('#sync-pill');
+  if (!el) return;
+  clearTimeout(pillTimer);
+  const offline = st.offline || !navigator.onLine;
+  const wait = st.since ? st.since + PILL_DELAY - Date.now() : 0;
+  if (!offline && st.pending && wait > 0) pillTimer = setTimeout(() => renderSyncPill(), wait);
+  el.hidden = !offline && (!st.pending || wait > 0);
+  if (el.hidden) return;
+  el.className = offline ? 'offline' : '';
+  const label = [offline && 'Sem ligação', st.pending && pendingLabel(st.pending)].filter(Boolean).join(', ');
+  const html = `${icon(offline ? 'cloudOff' : 'cloudUp', 'xs')}<span>${offline ? `Offline${st.pending ? ` · ${st.pending}` : ''}` : `${st.pending} por enviar`}</span>`;
+  if (el.title !== label) { el.innerHTML = html; el.title = label; el.setAttribute('aria-label', label); }
+}
+async function pillClicked() {
+  await sync.syncNow();
+  await sync.transferFiles();
+  toast(sync.status.state === 'ok' && !sync.status.pending ? 'Tudo sincronizado' : syncLabel());
+}
+
 function newTaskFromRoute() {
   const r = parseRoute();
   const defaults = {};
@@ -162,6 +186,7 @@ async function main() {
         <header id="topbar">
           <button id="back" class="icon-btn" aria-label="Voltar" hidden>${icon('back')}</button>
           <h1 id="title">GTD</h1>
+          <button id="sync-pill" hidden></button>
           <a href="#/definicoes" class="icon-btn mobile-only" aria-label="Definições">${icon('gear')}</a>
         </header>
         <div id="view"></div>
@@ -171,6 +196,7 @@ async function main() {
     <button id="fab" aria-label="Nova tarefa" title="Nova tarefa (N)">${icon('plus')}</button>
     <div id="toast" role="status" aria-live="polite"></div>`);
   $('#fab').onclick = newTaskFromRoute;
+  $('#sync-pill').onclick = pillClicked;
   document.addEventListener('keydown', (e) => {
     if (e.key.toLowerCase() === 'n' && !e.ctrlKey && !e.metaKey && !e.altKey && !document.querySelector('dialog[open]') &&
       !e.target.closest('input, textarea, select, [contenteditable]')) { e.preventDefault(); newTaskFromRoute(); }
@@ -190,6 +216,7 @@ async function main() {
     onStatus: (st) => {
       const el = document.querySelector('[data-sync-status]');
       if (el) el.textContent = syncLabel(st);
+      renderSyncPill(st);
     },
   });
   // Um endereço com destino (atalho, notificação) é respeitado; uma página reposta pelo sistema ao fim de algum tempo não

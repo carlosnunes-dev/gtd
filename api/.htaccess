@@ -1,5 +1,5 @@
 # Só os pontos de entrada da API são acessíveis
-<FilesMatch "^(lib|config\.local|mail-import)\.php$">
+<FilesMatch "^(lib|store|config\.local|mail-import)\.php$">
   Require all denied
 </FilesMatch>
 <IfModule mod_headers.c>

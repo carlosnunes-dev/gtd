@@ -199,8 +199,10 @@ export async function reauth(kind) {
 
 // ---------- Secção "Conta" nas Definições ----------
 const fmtWhen = (d) => d ? d.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' }) : '';
+export const pendingLabel = (n) => `${n} ${n === 1 ? 'alteração' : 'alterações'} por enviar`;
 export function syncLabel(s = sync.status) {
-  return { syncing: 'A sincronizar…', ok: `Sincronizado às ${fmtWhen(s.last)}`, offline: 'Sem ligação: as alterações são enviadas quando houver rede',
+  const n = s.pending ? ` · ${pendingLabel(s.pending)}` : '';
+  return { syncing: 'A sincronizar…', ok: `Sincronizado às ${fmtWhen(s.last)}${n}`, offline: `Sem ligação${n || ': as alterações são enviadas quando houver rede'}`,
     error: `Erro: ${s.error}`, auth: 'Sessão terminada', idle: '' }[s.state] || '';
 }
 
@@ -230,8 +232,9 @@ export async function renderAccount(section) {
 
 async function logout() {
   await sync.syncNow();
+  await sync.transferFiles();
   const n = await sync.pendingCount();
-  const msg = n ? `Há ${n} alteração${n > 1 ? 'ões' : ''} por enviar (sem ligação ao servidor) que se perde${n > 1 ? 'm' : ''} ao sair. Sair mesmo assim?`
+  const msg = n ? `Há ${pendingLabel(n)} (sem ligação ao servidor). Perde-se tudo o que não foi enviado. Sair mesmo assim?`
     : 'Sair da conta? Os dados são removidos deste dispositivo e voltam a aparecer quando entrares de novo.';
   if (!(await confirmSheet(msg, 'Sair'))) return;
   try { await sync.api('auth.php?action=logout', {}); } catch { /* sem rede: a sessão expira sozinha */ }

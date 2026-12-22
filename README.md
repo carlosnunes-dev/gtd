@@ -153,8 +153,18 @@ Se o script mudar, é preciso voltar a copiá-lo para `/usr/local/bin/gtd-backup
 A pasta `api/` tem uma pequena API em PHP (≥ 8.1, sem extensões extra) que guarda utilizadores e dados em ficheiros JSON:
 
 - `api/auth.php` — entrar, sair, alterar password (passwords com `password_hash`; sessão por cookie `HttpOnly` válido 1 ano).
-- `api/sync.php` — envia/recebe alterações. Em conflito ganha a alteração mais recente.
+- `api/sync.php` — envia/recebe alterações, juntas **campo a campo** (ver abaixo).
+- `api/file.php` — envia (em partes de 2 MB) e descarrega o conteúdo dos anexos, à parte das tarefas.
+- `api/store.php` — regras de junção, anexos e limpeza, usadas pelas anteriores e pela importação de emails.
 - `api/users.php` — administradores criam utilizadores e repõem passwords (Definições → Conta → Utilizadores).
+
+**Como se juntam as alterações.** Se a mesma tarefa for alterada em dois dispositivos, ficam as alterações dos dois. Só quando o mesmo campo muda nos dois é que ganha a mais recente. O estado, as datas de conclusão/lixo e o arquivo contam como um só campo, e mudar o dia de execução confirma também o estado. A descrição, a lista de contextos e a lista de anexos também contam como um campo cada. Editar uma tarefa depois de outro dispositivo a ter apagado de vez volta a criá-la.
+
+**Anexos.** Ficam em `u/<conta>.files/`, um ficheiro por anexo. As tarefas sincronizam primeiro e os anexos seguem em segundo plano; se a ligação cair, o envio continua onde ficou. Os anexos guardados por versões anteriores (`.json`) continuam a ser lidos, sem conversão.
+
+**Itens apagados.** O servidor guarda durante 90 dias o registo de cada item apagado, para avisar os outros dispositivos. Um dispositivo que fique mais tempo sem sincronizar recebe tudo outra vez e retira o que já não existe na conta; o que lá estiver por enviar não se perde.
+
+**Indicador.** No topo da app aparece "Offline" quando não há ligação ao servidor e "N por enviar" quando há alterações que ainda não seguiram. Tocar nele tenta sincronizar.
 
 Na primeira utilização é criado o utilizador **csmnunes** (administrador) com a password `ola`, que tem de ser alterada no primeiro acesso. O primeiro dispositivo onde uma conta vazia entra passa os dados que já lá tinha para essa conta; noutros dispositivos com dados antigos a app pergunta se os junta ou apaga.
 

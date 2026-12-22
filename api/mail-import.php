@@ -16,6 +16,7 @@ declare(strict_types=1);
 
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 require __DIR__ . '/lib.php';
+require __DIR__ . '/store.php';
 date_default_timezone_set('Europe/Lisbon');
 
 const MAIL_MAX_FILE = 25 * 1048576;   // igual ao limite dos anexos na app
@@ -321,10 +322,8 @@ function uuid4(): string {
 
 /** Cria a tarefa na Inbox do utilizador; devolve o id */
 function add_task_for(string $owner, array $mail): string {
-  $dir = data_dir() . '/u';
-  if (!is_dir($dir)) mkdir($dir, 0700);
-  $file = "$dir/$owner.json";
-  $filesDir = "$dir/$owner.files";
+  $file = account_file($owner);
+  $filesDir = files_dir($owner);
   return with_lock('u-' . $owner, function () use ($file, $filesDir, $mail) {
     $db = read_json($file, ['rev' => 0, 'items' => []]);
     $t = (int) round(microtime(true) * 1000);
@@ -335,11 +334,7 @@ function add_task_for(string $owner, array $mail): string {
     $atts = [];
     foreach ($mail['files'] as $f) {
       $fid = uuid4();
-      if (!is_dir($filesDir)) mkdir($filesDir, 0700);
-      $v = ['id' => $fid, 'name' => $f['name'], 'type' => $f['type'], 'size' => strlen($f['data']),
-        'dataUrl' => 'data:' . $f['type'] . ';base64,' . base64_encode($f['data'])];
-      write_json("$filesDir/" . sha1($fid) . '.json', $v);
-      $put("files/$fid", ['t' => $t, 'f' => true]);
+      $put("files/$fid", store_file($filesDir, $fid, $f['name'], $f['type'], $f['data'], $t));
       $atts[] = ['id' => $fid, 'name' => $f['name'], 'type' => $f['type'], 'size' => strlen($f['data'])];
     }
     $id = uuid4();
