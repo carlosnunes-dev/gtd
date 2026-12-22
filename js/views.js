@@ -12,6 +12,7 @@ import * as geo from './geo.js';
 import * as Q from './search.js';
 import { renderAccount } from './auth.js';
 import { reviewDue, reviewLabel } from './review.js';
+import { enableSwipe } from './swipe.js';
 
 const count = (status) => S.state.tasks.filter((t) => S.effStatus(t) === status).length;
 const activeIn = (pred) => S.state.tasks.filter((t) => S.ACTIVE.includes(t.status) && pred(t)).length;
@@ -79,6 +80,7 @@ function taskRow(t, listKey, ts = []) {
   if (t.execDate) meta.push(`<span class="m exec" title="Dia de execução">${icon('calendar', 'xs')}${fmtDate(t.execDate)}</span>`);
   if (t.deadline) meta.push(`<span class="m dl" title="Prazo">${icon('flag', 'xs')}${fmtDate(t.deadline)}</span>`);
   if (t.notifyAt) meta.push(`<span class="m" title="Notificação">${icon('bell', 'xs')}${fmtDate(t.notifyAt)}</span>`);
+  if (t.status === 'lixo') { const n = S.trashDaysLeft(t); meta.push(`<span class="m" title="Apagada de vez automaticamente">${icon('trash', 'xs')}${n > 1 ? `apagada de vez em ${n} dias` : 'apagada de vez em breve'}</span>`); }
   if (t.waitingFor) meta.push(`<span class="m" title="Em espera de">${icon('user', 'xs')}${esc(t.waitingFor)}</span>`);
   if (t.projectId && !listKey.startsWith('p:')) { const p = S.getProject(t.projectId); if (p) meta.push(`<a class="m proj" href="#/projeto/${p.id}">${icon('folder', 'xs')}${esc(p.name)}</a>`); }
   for (const id of t.contextIds) { const c = S.getContext(id); if (c) meta.push(`<a class="m ctx" href="#/contexto/${c.id}">${esc(c.name)}</a>`); }
@@ -113,6 +115,11 @@ function taskRow(t, listKey, ts = []) {
       <span class="grip" data-grip title="Arrastar para ordenar" aria-hidden="true">${icon('grip')}</span>
     </div>
   </li>`;
+}
+
+async function completeTask(t) {
+  await S.complete(t);
+  toast(t.recurrence ? 'Concluída — próxima ocorrência agendada' : 'Concluída', t.recurrence ? null : { label: 'Desfazer', run: () => S.restore(t) });
 }
 
 /** Folha com as opções de adiamento rápido (o prazo não muda) */
@@ -194,6 +201,7 @@ export function renderList(container, key, opts = {}) {
     <div class="search-area" ${st.open ? '' : 'hidden'}></div>
     ${canAdd ? `<form class="capture small" autocomplete="off"><input name="q" placeholder="Adicionar a ${esc(def.title)}…" maxlength="300" aria-label="Adicionar tarefa a ${esc(def.title)}"><button class="icon-btn" aria-label="Adicionar">${icon('plus')}</button></form>` : ''}
     ${geoHint(tasks) ? `<p class="geo-hint">${icon('pin', 'xs')} <span>A localização está desligada neste dispositivo, por isso as tarefas de contextos noutro sítio não vão para o fim.</span> <button type="button" class="link-btn" data-geo-on>Ligar</button></p>` : ''}
+    ${def.status === 'lixo' && tasks.length ? `<p class="hint">As tarefas são apagadas de vez ${S.TRASH_DAYS} dias depois de virem para o Lixo. Até lá podes restaurá-las.</p>` : ''}
     <div class="results"></div>`;
   container.querySelector('[data-geo-on]')?.addEventListener('click', async () => {
     try {
@@ -314,8 +322,7 @@ export function renderList(container, key, opts = {}) {
       if (t.status === 'concluido') { await S.restore(t); return; }
       li.classList.add('completing');
       await new Promise((r) => setTimeout(r, 250));
-      await S.complete(t);
-      toast(t.recurrence ? 'Concluída — próxima ocorrência agendada' : 'Concluída', t.recurrence ? null : { label: 'Desfazer', run: () => S.restore(t) });
+      await completeTask(t);
     } else if (a === 'edit') openEditor(t);
     else if (a === 'process') openProcess(t);
     else if (a === 'postpone') openPostpone(t);
@@ -337,6 +344,14 @@ export function renderList(container, key, opts = {}) {
       d.hidden = !d.hidden;
       el.setAttribute('aria-expanded', String(!d.hidden));
     }
+  });
+  // Deslizar no telemóvel: direita conclui, esquerda adia (nos estados que têm o botão Adiar)
+  enableSwipe(results, (li) => {
+    const t = S.getTask(li.dataset.id);
+    return {
+      right: t && S.DATE_DRIVEN.includes(t.status) ? () => completeTask(t) : null,
+      left: t && S.canPostpone(t) ? () => openPostpone(t) : null,
+    };
   });
   results.addEventListener('keydown', (e) => {
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.tbody[data-a]')) { e.preventDefault(); e.target.click(); }

@@ -18,6 +18,9 @@ Cada utilizador entra com a sua conta e as tarefas ficam associadas à conta, em
 - No Agora, por baixo da última tarefa, **Ver próximos 3 dias** mostra as tarefas com execução de amanhã a daqui a 3 dias, exceto as que se repetem todos os dias.
 - Arquivo: cada tarefa tem um botão para arquivar e cada projeto também pode ser arquivado (com as suas tarefas por fazer). A secção Arquivo mostra os projetos e as tarefas arquivados e permite tirá-los do arquivo.
 - Adiar: as tarefas em Agora, Depois e Incubado têm um botão (despertador) para adiar o dia de execução 1, 2 ou 3 dias ou 1 semana, sem mudar o prazo. Conta a partir de hoje (ou do dia de execução, se for futuro); uma notificação marcada para antes do novo dia avança o mesmo. Pode ser desfeito no aviso.
+- **Gestos** (toque): deslizar uma tarefa para a direita conclui-a; para a esquerda abre as opções de adiar (nos estados que têm o botão Adiar). Os botões continuam disponíveis.
+- **Partilhar para a Inbox** (Android, com a app instalada pelo Chrome): em qualquer app, *Partilhar → GTD* cria uma tarefa na Inbox com o título, o texto, a ligação e os ficheiros (até 25 MB cada). Funciona sem rede. No iPhone, o Safari não permite que uma app web receba partilhas.
+- **Lixo**: cada tarefa é apagada de vez 30 dias depois de ir para o Lixo (verificado com a app aberta e com ligação ao servidor). Até lá pode ser restaurada.
 - Cada tarefa tem nome e, opcionalmente: descrição em texto rico (negrito, itálico, títulos, listas, ligações e **caixas de verificação clicáveis**), anexos, dia de execução, prazo, momento da notificação, contextos (vários), projeto, pessoa a quem foi delegada e recorrência (diária/semanal/mensal/anual, a cada N).
 - Na edição escolhe-se um projeto/contexto existente ou cria-se um novo. Contextos iniciais: `@todos`, `@casa` e `@trabalho`. `@todos` é exclusivo: escolhê-lo desmarca os restantes e escolher outro desmarca-o. Cada contexto pode ter uma localização (ponto + raio).
 - Nas listas: concluir (círculo), editar (lápis), apagar (lixo), processar (funil, só na Inbox).
@@ -220,6 +223,8 @@ js/db.js              acesso ao IndexedDB
 js/views.js           ecrãs: início, listas, projetos, contextos, definições
 js/editor.js          criar/editar tarefa
 js/process.js         assistente de processamento GTD
+js/share.js           partilhas de outras apps → Inbox
+js/swipe.js           gestos de deslizar nas tarefas
 js/richtext.js        editor de texto rico e caixas de verificação
 js/notify.js, geo.js  notificações por data/hora e por localização
 js/sync.js            sessão e sincronização com o servidor

@@ -189,6 +189,17 @@ a.nav-row:hover { background: var(--surface-2); }
 .grip:hover { opacity: 1; }
 .task.dragging { box-shadow: 0 10px 30px rgba(0, 0, 0, .2); opacity: .95; transform: scale(1.02); position: relative; z-index: 2; }
 .is-dragging, .is-dragging * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
+/* Deslizar (toque): direita conclui, esquerda adia */
+.tasks { position: relative; }
+.task { touch-action: pan-y pinch-zoom; }
+.tasks.swiping { overflow-x: clip; }
+.tasks.swiping .task { position: relative; z-index: 1; }
+.task.swiped { transition: none; opacity: 1; user-select: none; -webkit-user-select: none; }
+.swipe-bg { position: absolute; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; border-radius: var(--radius); background: var(--surface-2); color: var(--muted); font-weight: 700; }
+.swipe-bg span { display: inline-flex; align-items: center; gap: 6px; visibility: hidden; }
+.swipe-bg.right .sw-done, .swipe-bg.left .sw-later { visibility: visible; }
+.swipe-bg.right.armed { background: var(--green); color: #fff; }
+.swipe-bg.left.armed { background: var(--depois); color: #fff; }
 .details { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border); cursor: auto; }
 @media (max-width: 520px) {
   .task { gap: 8px; padding-right: 2px; }
