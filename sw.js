@@ -1,11 +1,14 @@
 // Service worker: funcionamento offline, cliques em notificações e verificação
 // periódica de lembretes em segundo plano (onde o browser o permitir).
-const CACHE = 'gtd-v17';
+const CACHE = 'gtd-v18';
+/** Partilhas de outras apps à espera de passarem a tarefas (o mesmo nome em js/share.js) */
+const SHARE_CACHE = 'gtd-partilhas';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/db.js', './js/store.js', './js/util.js', './js/icons.js', './js/ui.js',
   './js/richtext.js', './js/editor.js', './js/process.js', './js/views.js', './js/attachments.js',
   './js/notify.js', './js/geo.js', './js/search.js', './js/sync.js', './js/auth.js', './js/review.js',
+  './js/share.js', './js/swipe.js',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
 ];
 
@@ -14,7 +17,7 @@ self.addEventListener('install', (e) => {
 });
 
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== SHARE_CACHE).map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
@@ -27,8 +30,21 @@ async function refresh(req) {
   return res;
 }
 
+// Partilha vinda de outra app (share_target do manifesto): fica guardada e a app cria a tarefa ao abrir
+async function receiveShare(req) {
+  try {
+    const form = await req.formData();
+    await (await caches.open(SHARE_CACHE)).put(`./partilhas/${crypto.randomUUID()}`, new Response(form));
+  } catch (err) { console.warn('Partilha', err); } // a app avisa se não encontrar nada
+  return Response.redirect(new URL('./#/partilha', self.registration.scope).href, 303);
+}
+
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
+  if (e.request.method === 'POST' && url.href === new URL('./partilhar', self.registration.scope).href) {
+    e.respondWith(receiveShare(e.request));
+    return;
+  }
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   // A API nunca passa pela cache
   if (url.pathname.includes('/api/')) return;

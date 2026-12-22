@@ -8,6 +8,8 @@ import * as notify from './notify.js';
 import * as geo from './geo.js';
 import * as db from './db.js';
 import * as sync from './sync.js';
+import { importShares } from './share.js';
+import { toast } from './util.js';
 import { ensureSession, reauth, syncLabel } from './auth.js';
 
 const $ = (s) => document.querySelector(s);
@@ -139,6 +141,30 @@ function newTaskFromRoute() {
   openEditor(null, defaults);
 }
 
+/** Partilhas de outras apps → tarefas na Inbox. "opened": a app foi aberta por uma partilha. */
+async function receiveShares(opened = false) {
+  let done = [];
+  try { done = await importShares(); } catch (e) { console.warn('Partilha', e); }
+  if (!done.length) {
+    if (opened) toast('Não foi possível receber a partilha');
+    return;
+  }
+  const { task } = done.at(-1);
+  const tooBig = done.flatMap((d) => d.tooBig);
+  if (tooBig.length) toast(`Adicionada à Inbox sem ${tooBig.join(', ')} (máx. 25 MB)`);
+  else toast(done.length > 1 ? `${done.length} partilhas adicionadas à Inbox` : 'Adicionada à Inbox', { label: 'Editar', run: () => openEditor(S.getTask(task.id)) });
+}
+
+/**
+ * Apaga de vez o que está no Lixo há mais de 30 dias. Sincroniza primeiro: a tarefa pode ter
+ * sido restaurada noutro dispositivo; sem ligação, fica para depois.
+ */
+async function cleanTrash() {
+  if (!S.expiredTrash().length || document.querySelector('dialog[open]')) return;
+  await sync.syncNow();
+  if (sync.status.state === 'ok' && !document.querySelector('dialog[open]')) await S.purgeTrash();
+}
+
 async function main() {
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch((e) => console.warn('SW', e));
@@ -192,6 +218,9 @@ async function main() {
       if (el) el.textContent = syncLabel(st);
     },
   });
+  const shared = location.hash === '#/partilha';
+  if (shared) history.replaceState(null, '', '#/lista/inbox');
+  await receiveShares(shared);
   // Um endereço com destino (atalho, notificação) é respeitado; uma página reposta pelo sistema ao fim de algum tempo não
   const restored = performance.getEntriesByType('navigation')[0]?.type !== 'navigate';
   if (!location.hash.replace(/^#\/?/, '') || (restored && wasAway() && !location.hash.startsWith('#/revisao'))) goToStart();
@@ -199,7 +228,7 @@ async function main() {
   window.addEventListener('hashchange', render);
   desktop.addEventListener('change', render);
   // Atualiza cores (atrasos) quando o dia muda e ao voltar à app
-  setInterval(() => { if (!document.querySelector('dialog[open]')) render(); }, 5 * 60 * 1000);
+  setInterval(() => { if (!document.querySelector('dialog[open]')) render(); cleanTrash(); }, 5 * 60 * 1000);
   let notifiedAt = 0; // última navegação pedida por uma notificação
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { localStorage.setItem(AWAY_KEY, Date.now()); return; }
@@ -207,6 +236,7 @@ async function main() {
     if (!document.querySelector('dialog[open]')) render();
   });
   render();
+  cleanTrash();
 
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', (e) => {

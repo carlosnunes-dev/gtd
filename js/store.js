@@ -210,18 +210,31 @@ export async function postpone(task, days) {
   return async () => { Object.assign(task, before); await saveTask(task); };
 }
 
-export async function deleteForever(task) {
+export async function deleteForever(task, notify = true) {
   for (const a of task.attachments || []) {
     // Uma cópia concluída de tarefa recorrente pode partilhar ficheiros: só apaga se ninguém os usar
     if (!state.tasks.some((t) => t.id !== task.id && t.attachments?.some((b) => b.id === a.id))) await db.del('files', a.id);
   }
   state.tasks = state.tasks.filter((t) => t.id !== task.id);
   await db.del('tasks', task.id);
-  emit();
+  if (notify) emit();
 }
 
 export async function emptyTrash() {
   for (const t of state.tasks.filter((t) => t.status === 'lixo')) await deleteForever(t);
+}
+
+/** Dias que uma tarefa fica no Lixo antes de ser apagada de vez */
+export const TRASH_DAYS = 30;
+const trashedSince = (t) => t.trashedAt || t.updatedAt;
+/** Dias que faltam para uma tarefa do Lixo ser apagada de vez (0 = na próxima limpeza) */
+export const trashDaysLeft = (t) => Math.max(0, Math.ceil(TRASH_DAYS - (Date.now() - trashedSince(t)) / 86400000));
+export const expiredTrash = () => state.tasks.filter((t) => t.status === 'lixo' && trashDaysLeft(t) === 0);
+/** Apaga de vez o que está no Lixo há mais de TRASH_DAYS dias */
+export async function purgeTrash() {
+  const list = expiredTrash();
+  for (const t of list) await deleteForever(t, false);
+  if (list.length) emit();
 }
 
 // ---------- Anexos ----------
