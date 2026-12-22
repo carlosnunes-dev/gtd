@@ -9,7 +9,7 @@ import { renderAttachments } from './attachments.js';
 
 export function openEditor(task = null, defaults = {}) {
   const isNew = !task;
-  const t = structuredClone(task || S.newTask(defaults));
+  const t = task ? S.fork(task) : S.newTask(defaults);
   if (isNew && (!defaults.status || defaults.status === 'agora') && !t.execDate) { t.execDate = todayStr(); t.status = 'agora'; }
   const WEEKDAYS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   const addedFiles = [];
@@ -73,6 +73,7 @@ export function openEditor(task = null, defaults = {}) {
 
   const editor = createEditor(t.descHtml);
   form.querySelector('.rte-slot').append(editor.el);
+  const htmlBefore = editor.getHTML(); // o editor pode normalizar o HTML: só conta se for mesmo alterado
 
   // ----- Contextos -----
   const chips = form.querySelector('.ctx-chips');
@@ -222,7 +223,7 @@ export function openEditor(task = null, defaults = {}) {
     if (!title) { f.title.focus(); f.title.classList.add('invalid'); return; }
     if (f.newContext.value.trim()) await addCtx();
     t.title = title;
-    t.descHtml = editor.getHTML();
+    if (editor.getHTML() !== htmlBefore) t.descHtml = editor.getHTML();
     const newStatus = statusNow();
     if (newStatus !== t.status) {
       t.prevStatus = t.status;

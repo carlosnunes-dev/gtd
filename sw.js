@@ -1,6 +1,6 @@
 // Service worker: funcionamento offline, cliques em notificações e verificação
 // periódica de lembretes em segundo plano (onde o browser o permitir).
-const CACHE = 'gtd-v18';
+const CACHE = 'gtd-v20';
 /** Partilhas de outras apps à espera de passarem a tarefas (o mesmo nome em js/share.js) */
 const SHARE_CACHE = 'gtd-partilhas';
 const ASSETS = [

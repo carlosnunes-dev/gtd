@@ -1,5 +1,6 @@
 // Estado da aplicação (em memória) sincronizado com IndexedDB.
 import * as db from './db.js';
+import { fileWithBlob } from './sync.js';
 import { uid, todayStr, nowLocalStr, addInterval, daysBetween, parseDate } from './util.js';
 
 export const STATUS = {
@@ -27,14 +28,42 @@ const listeners = new Set();
 export const subscribe = (fn) => listeners.add(fn);
 export const emit = () => listeners.forEach((fn) => fn());
 
+/** Cada registo em memória como estava quando foi lido, para se saber que campos mudaram aqui */
+const bases = new WeakMap();
+const META_MAPS = ['orders', 'sortModes'];
+
+/** Guarda só os campos alterados e traz para o objeto os que entretanto chegaram do servidor */
+async function persist(store, obj, key) {
+  const base = bases.get(obj);
+  const sent = structuredClone(obj);
+  bases.set(obj, sent);
+  let saved;
+  try { saved = await db.put(store, sent, key, base); } catch (e) { bases.set(obj, base); throw e; }
+  const now = bases.get(obj);
+  for (const f of new Set([...Object.keys(saved), ...Object.keys(sent)])) {
+    const old = sent[f];
+    if (db.same(saved[f], old)) continue;
+    for (const o of [obj, now]) if (db.same(o[f], old)) { if (saved[f] === undefined) delete o[f]; else o[f] = structuredClone(saved[f]); }
+  }
+}
+/** Cópia de um registo para editar: ao guardar, só conta o que mudou desde a cópia */
+export function fork(obj) {
+  const copy = structuredClone(obj);
+  bases.set(copy, structuredClone(obj));
+  return copy;
+}
+
 export async function init() {
   const [tasks, projects, contexts] = await Promise.all(['tasks', 'projects', 'contexts'].map(db.getAll));
   state.tasks = tasks;
   state.projects = projects;
   state.contexts = contexts;
+  for (const x of [...tasks, ...projects, ...contexts]) bases.set(x, structuredClone(x));
   for (const k of Object.keys(state.meta)) {
     const v = await db.get('meta', k);
-    if (v !== undefined) state.meta[k] = v;
+    if (v === undefined) continue;
+    state.meta[k] = META_MAPS.includes(k) ? db.asMap(v) : v;
+    if (META_MAPS.includes(k)) bases.set(state.meta[k], structuredClone(state.meta[k]));
   }
   if (!(await db.get('meta', 'seeded'))) {
     // Contextos pré-existentes
@@ -44,7 +73,7 @@ export async function init() {
   if (!allContext()) await saveContext({ id: ALL_CONTEXT_ID, name: '@todos', location: null }, false);
 }
 
-export const saveMeta = (k) => db.put('meta', state.meta[k], k);
+export const saveMeta = (k) => (META_MAPS.includes(k) ? persist('meta', state.meta[k], k) : db.put('meta', state.meta[k], k));
 
 // ---------- Tarefas ----------
 /** Estado que corresponde a um dia de execução: hoje/passado → Agora; futuro → Depois; a 3 meses ou mais → Incubado */
@@ -129,7 +158,7 @@ export async function saveTask(task, notify = true) {
   task.updatedAt = Date.now();
   const i = state.tasks.findIndex((t) => t.id === task.id);
   if (i >= 0) state.tasks[i] = task; else state.tasks.push(task);
-  await db.put('tasks', task);
+  await persist('tasks', task);
   if (notify) emit();
   return task;
 }
@@ -243,7 +272,8 @@ export async function addFile(file) {
   await db.put('files', { id, name: file.name, type: file.type, size: file.size, blob: file });
   return { id, name: file.name, type: file.type, size: file.size };
 }
-export const getFile = (id) => db.get('files', id);
+/** Anexo com o conteúdo (descarrega-o se ainda não estiver neste dispositivo) */
+export const getFile = fileWithBlob;
 export const removeFile = (id) => db.del('files', id);
 
 // ---------- Projetos ----------
@@ -251,7 +281,7 @@ export const getProject = (id) => state.projects.find((p) => p.id === id);
 export async function saveProject(p, notify = true) {
   const i = state.projects.findIndex((x) => x.id === p.id);
   if (i >= 0) state.projects[i] = p; else state.projects.push(p);
-  await db.put('projects', p);
+  await persist('projects', p);
   if (notify) emit();
   return p;
 }
@@ -308,7 +338,7 @@ export const getContext = (id) => state.contexts.find((c) => c.id === id);
 export async function saveContext(c, notify = true) {
   const i = state.contexts.findIndex((x) => x.id === c.id);
   if (i >= 0) state.contexts[i] = c; else state.contexts.push(c);
-  await db.put('contexts', c);
+  await persist('contexts', c);
   if (notify) emit();
   return c;
 }
@@ -440,7 +470,11 @@ export function hasDescription(t) {
 
 // ---------- Cópia de segurança ----------
 export async function exportData() {
-  const files = await db.getAll('files');
+  const files = [];
+  for (const id of await db.keys('files')) {
+    try { files.push(await fileWithBlob(id)); }
+    catch (e) { if (e.status !== 404) throw new Error('Há anexos que ainda não estão neste dispositivo e não foi possível descarregá-los.'); }
+  }
   const filesOut = await Promise.all(files.map(async (f) => ({
     ...f, blob: undefined, dataUrl: await new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f.blob); }),
   })));
