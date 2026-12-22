@@ -4,7 +4,9 @@ import { esc, fmtSize, toast } from './util.js';
 
 /** Abre um anexo (imagens/PDF numa nova janela; restantes são descarregados) */
 export async function openAttachment(id) {
-  const f = await getFile(id);
+  let f;
+  try { f = await getFile(id); }
+  catch (e) { return toast(e.status === 404 ? 'Este anexo ainda não foi enviado pelo outro dispositivo' : e.status === 0 ? 'Sem ligação: este anexo ainda não está neste dispositivo' : e.message); }
   if (!f) return toast('Anexo não encontrado');
   const url = URL.createObjectURL(f.blob);
   const a = document.createElement('a');

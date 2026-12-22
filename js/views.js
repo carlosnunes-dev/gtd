@@ -577,7 +577,8 @@ export function renderSettings(container) {
     } else geo.stop();
   });
   container.querySelector('[data-export]').addEventListener('click', async () => {
-    const data = await S.exportData();
+    let data;
+    try { data = await S.exportData(); } catch (err) { return toast(err.message); }
     const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
