@@ -330,11 +330,8 @@ function add_task_for(string $owner, array $mail): string {
     $t = (int) round(microtime(true) * 1000);
     $put = function (string $id, array $item) use (&$db) { $db['rev']++; $db['items'][$id] = ['rev' => $db['rev']] + $item; };
 
-    // Contextos por defeito de uma tarefa nova: @casa e @trabalho (como na app)
-    $ctx = [];
-    foreach ($db['items'] as $id => $it) {
-      if (str_starts_with($id, 'contexts/') && empty($it['d']) && in_array(strtolower($it['v']['name'] ?? ''), ['@casa', '@trabalho'], true)) $ctx[] = $it['v']['id'];
-    }
+    // Contexto por defeito de uma tarefa nova: @todos (como na app); cria-o se ainda não existir
+    $ctx = [all_context_id($db)];
     $atts = [];
     foreach ($mail['files'] as $f) {
       $fid = uuid4();

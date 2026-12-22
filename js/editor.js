@@ -77,7 +77,9 @@ export function openEditor(task = null, defaults = {}) {
   // ----- Contextos -----
   const chips = form.querySelector('.ctx-chips');
   const renderChips = () => {
-    chips.innerHTML = S.state.contexts.map((c) => `<button type="button" class="chip toggle ${t.contextIds.includes(c.id) ? 'on' : ''}" data-ctx="${c.id}" aria-pressed="${t.contextIds.includes(c.id)}">${esc(c.name)}${c.location ? ' ' + icon('pin', 'xs') : ''}</button>`).join('');
+    const all = S.allContext();
+    // @todos aparece primeiro
+    chips.innerHTML = [...S.state.contexts].sort((a, b) => (b === all) - (a === all)).map((c) => `<button type="button" class="chip toggle ${t.contextIds.includes(c.id) ? 'on' : ''}" data-ctx="${c.id}" aria-pressed="${t.contextIds.includes(c.id)}">${esc(c.name)}${c.location ? ' ' + icon('pin', 'xs') : ''}</button>`).join('');
     const withLoc = t.contextIds.some((id) => S.getContext(id)?.location);
     form.querySelector('.loc-hint').textContent = withLoc ? '' : '(nenhum contexto escolhido tem localização definida)';
   };
@@ -86,14 +88,14 @@ export function openEditor(task = null, defaults = {}) {
     const b = e.target.closest('[data-ctx]');
     if (!b) return;
     const id = b.dataset.ctx;
-    t.contextIds = t.contextIds.includes(id) ? t.contextIds.filter((x) => x !== id) : [...t.contextIds, id];
+    t.contextIds = t.contextIds.includes(id) ? t.contextIds.filter((x) => x !== id) : S.addContextTo(t.contextIds, id);
     renderChips();
   });
   const addCtx = async () => {
     const inp = form.elements.newContext;
     if (!inp.value.trim()) return;
     const c = await S.createContext(inp.value);
-    if (!t.contextIds.includes(c.id)) t.contextIds.push(c.id);
+    t.contextIds = S.addContextTo(t.contextIds, c.id);
     inp.value = '';
     renderChips();
   };
